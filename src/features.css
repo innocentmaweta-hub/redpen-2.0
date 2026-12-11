@@ -230,3 +230,15 @@
 .assessment-file-status strong{color:#dce8f8;font-size:8px}
 @media(max-width:900px){.quick-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.quick-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-result-stat{padding:10px}.question-performance-head{align-items:flex-start;flex-direction:column}.grade-material-upload{grid-template-columns:1fr}}
+
+
+/* Uploaded student paper becomes the clickable entry to the annotation workspace. */
+.grade-paper-uploaded{position:relative;display:grid;gap:10px;padding:13px 38px 13px 12px;border:1px solid #31527a;border-radius:9px;background:#13243a}
+.grade-paper-uploaded>div{display:flex;align-items:center;gap:9px;min-width:0;color:#93bdff}
+.grade-paper-uploaded>div>span{display:grid;gap:4px;min-width:0}
+.grade-paper-uploaded>div strong{overflow:hidden;color:#eef5ff;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.grade-paper-uploaded>div small{color:#91a8c5;font-size:8px}
+.grade-paper-open{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:36px;padding:8px 10px;border:1px solid #2563eb;border-radius:7px;background:#2563eb;color:#fff;font-size:9px;font-weight:800;cursor:pointer}
+.grade-paper-open:hover{background:#1d4ed8}
+.grade-paper-remove{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:25px;height:25px;border:1px solid #40516a;border-radius:6px;background:#1b2a3d;color:#cbd5e1;cursor:pointer}
+.grade-paper-remove:hover{border-color:#a65b65;color:#ffb4b4}
