@@ -49,7 +49,6 @@ function App({ user }: { user: User }) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [paperUrl, setPaperUrl] = useState('');
   const [paperAnnotations, setPaperAnnotations] = useState<Record<string, string>>({});
-  const [annotationOpen, setAnnotationOpen] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([{ id: uid(), label: 'Question 1', max: 10, score: 0, feedback: '' }]);
   const [overallFeedback, setOverallFeedback] = useState('');
   const [search, setSearch] = useState('');
@@ -235,10 +234,9 @@ function App({ user }: { user: User }) {
       }
       if (earnedMarks > maximum) { setToast('The awarded marks exceed the maximum possible marks. Correct the total or the annotations before finishing.'); return; }
     }
-    setAnnotationOpen(false);
     navigate('grade');
   };
-  const openAnnotation = () => { setAnnotationOpen(false); navigate('annotation'); };
+  const openAnnotation = () => navigate('annotation');
   const onPaper = (file?: File) => { if (!file) return; if (file.size > 25 * 1024 * 1024) { setToast('Please choose a file smaller than 25 MB.'); return; } setPaper(file); setPaperAnnotations({}); if (paperUrl) URL.revokeObjectURL(paperUrl); setPaperUrl(URL.createObjectURL(file)); };
   const runAiGrading = async (schemeFile = (noScheme ? null : scheme), paperFile = paper) => {
     if ((!schemeFile && !noScheme) || !paperFile) { setToast('Choose a marking scheme or select No marking scheme, then upload the student paper.'); return null; }
