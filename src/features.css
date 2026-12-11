@@ -129,3 +129,14 @@
  .scanner-page-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .scanner-page>img{height:170px}
 }
+
+
+/* Grade page assessment materials heading and right-aligned no-scheme option. */
+.assessment-materials-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:17px}
+.assessment-materials-heading .panel-title{flex:1;min-width:0;margin-bottom:0}
+.assessment-materials-heading .no-scheme-choice{display:flex;align-items:flex-start;gap:9px;max-width:310px;margin:0 0 0 auto;padding:4px 0 0;color:#e2e7ee;cursor:pointer}
+.assessment-materials-heading .no-scheme-choice input{flex:0 0 auto;width:15px;height:15px;margin:2px 0 0;accent-color:#2563eb}
+.assessment-materials-heading .no-scheme-choice span{display:grid;gap:4px}
+.assessment-materials-heading .no-scheme-choice strong{font-size:10px;color:#e8edf4}
+.assessment-materials-heading .no-scheme-choice small{font-size:8px;line-height:1.45;color:#8995a5}
+@media(max-width:640px){.assessment-materials-heading{flex-direction:column;gap:10px}.assessment-materials-heading .no-scheme-choice{margin:0;max-width:none;padding:0 0 0 38px}}
