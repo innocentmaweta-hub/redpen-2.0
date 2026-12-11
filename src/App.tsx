@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import {
-  Activity, Archive, ArrowLeft, Award, BarChart3, BookOpen, Bot, Check, CheckCircle2,
+  Activity, Archive, Camera, ArrowLeft, Award, BarChart3, BookOpen, Bot, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleHelp, ClipboardList, Clock3, FilePlus2, FileText,
   FolderOpen, GraduationCap, Layers, LayoutDashboard, LogOut, Menu, MessageSquare, MoreHorizontal, Eye,
   PanelLeftClose, Plus, Printer, Save, Search, Settings, ShieldCheck, Sparkles, Trash2,
