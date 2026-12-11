@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronDown, ChevronUp, FileImage, Images, Loader2, RotateCcw, Trash2, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 
@@ -37,6 +37,9 @@ export default function PhonePaperScanner({ onComplete, onCancel }: { onComplete
   const [pages, setPages] = useState<CapturedPage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const pagesRef = useRef(pages);
+  useEffect(() => { pagesRef.current = pages; }, [pages]);
+  useEffect(() => () => { pagesRef.current.forEach(page => URL.revokeObjectURL(page.previewUrl)); }, []);
 
   const addFiles = (files: FileList | File[] | null) => {
     if (!files?.length) return;
