@@ -80,3 +80,172 @@
  .results-inline-actions .secondary-button{flex:1}
  .results-page-heading .heading-mark{width:42px;height:42px;flex-basis:42px}
 }
+
+
+/* Phone capture and multi-page paper bundling. */
+.scan-paper-entry{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:13px 14px;border:1px solid #2a3340;border-radius:10px;background:#171e28}
+.scan-paper-entry>div{display:grid;gap:4px;min-width:0}
+.scan-paper-entry strong{font-size:12px;color:#e9edf2}
+.scan-paper-entry span{font-size:10px;line-height:1.5;color:#9aa4b2}
+.scan-paper-entry button{white-space:nowrap;flex:0 0 auto}
+.phone-scanner{display:grid;gap:14px;margin-top:14px;padding:16px;border:1px solid #303a49;border-radius:12px;background:#141b25}
+.phone-scanner-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.phone-scanner-heading h3{margin:5px 0 4px;color:#f2f4f7;font-size:16px}
+.phone-scanner-heading p{margin:0;color:#9aa4b2;font-size:11px;line-height:1.5}
+.phone-scanner-actions{display:flex;gap:9px;flex-wrap:wrap}
+.phone-scanner-actions button,.phone-scanner-footer button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.scanner-hidden-input{display:none}
+.phone-scanner-tip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 11px;border-radius:8px;background:#1b2430;color:#b9c2ce;font-size:10px;line-height:1.5}
+.phone-scanner-tip svg{color:#e8b45d;flex:0 0 auto}
+.phone-scanner-tip strong{color:#e3e8ef}
+.scanner-empty{display:grid;justify-items:center;gap:7px;padding:25px 12px;border:1px dashed #3b4656;border-radius:9px;color:#8793a2;text-align:center}
+.scanner-empty svg{color:#e5ad55}
+.scanner-empty strong{color:#dfe4eb;font-size:12px}
+.scanner-empty span{max-width:340px;font-size:10px;line-height:1.5}
+.scanner-pages{display:grid;gap:10px}
+.scanner-pages-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scanner-pages-heading strong{font-size:12px;color:#e3e8ef}
+.scanner-pages-heading span{font-size:10px;color:#8f9daf}
+.scanner-page-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.scanner-page{min-width:0;overflow:hidden;border:1px solid #303a49;border-radius:8px;background:#141b25}
+.scanner-page>img{display:block;width:100%;height:142px;object-fit:contain;background:#e8edf2}
+.scanner-page-footer{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px}
+.scanner-page-footer>strong{font-size:10px;color:#e5edf6;white-space:nowrap}
+.scanner-page-footer>div{display:flex;gap:2px}
+.scanner-icon-button{display:grid;place-items:center;width:24px;height:24px;border:1px solid #374353;border-radius:5px;background:#202936;color:#dce2ea;cursor:pointer}
+.scanner-icon-button:disabled{opacity:.3;cursor:not-allowed}
+.scanner-icon-button.scanner-remove{color:#e28a8a}
+.scanner-error{margin:0;padding:9px 11px;border:1px solid #784348;border-radius:7px;background:#321f26;color:#ffb7b7;font-size:11px;line-height:1.5}
+.phone-scanner-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #303947}
+.scanner-spin{animation:redpen-spin .8s linear infinite}
+@media(max-width:600px){
+ .scan-paper-entry{align-items:stretch;flex-direction:column}
+ .scan-paper-entry button{width:100%}
+ .phone-scanner{padding:12px}
+ .phone-scanner-actions{display:grid;grid-template-columns:1fr 1fr}
+ .phone-scanner-actions button{min-height:42px;padding:8px}
+ .phone-scanner-footer{align-items:stretch;flex-direction:column-reverse}
+ .phone-scanner-footer button{width:100%;min-height:42px}
+ .scanner-page-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .scanner-page>img{height:170px}
+}
+
+
+/* Grade page assessment materials heading and right-aligned no-scheme option. */
+.assessment-materials-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:17px}
+.assessment-materials-heading .panel-title{flex:1;min-width:0;margin-bottom:0}
+.assessment-materials-heading .no-scheme-choice{display:flex;align-items:flex-start;gap:9px;max-width:310px;margin:0 0 0 auto;padding:4px 0 0;color:#e2e7ee;cursor:pointer}
+.assessment-materials-heading .no-scheme-choice input{flex:0 0 auto;width:15px;height:15px;margin:2px 0 0;accent-color:#2563eb}
+.assessment-materials-heading .no-scheme-choice span{display:grid;gap:4px}
+.assessment-materials-heading .no-scheme-choice strong{font-size:10px;color:#e8edf4}
+.assessment-materials-heading .no-scheme-choice small{font-size:8px;line-height:1.45;color:#8995a5}
+@media(max-width:640px){.assessment-materials-heading{flex-direction:column;gap:10px}.assessment-materials-heading .no-scheme-choice{margin:0;max-width:none;padding:0 0 0 38px}}
+
+
+/* Dedicated paper annotation page with marking controls beside the script. */
+.annotation-page{display:grid;gap:16px;min-height:calc(100vh - 118px)}
+.annotation-page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:2px 0}
+.annotation-page-header h1{margin:5px 0 4px;color:#f1f5f9;font-size:22px;font-weight:800;letter-spacing:-.5px}
+.annotation-page-header p{margin:0;color:#98a5b6;font-size:11px;line-height:1.5}
+.annotation-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:14px;min-height:0;align-items:start}
+.annotation-paper-column,.annotation-marking-column{min-width:0;border:1px solid #303b4b;border-radius:12px;background:#151d28;padding:13px}
+.annotation-paper-column{display:grid;gap:12px;min-height:calc(100vh - 220px)}
+.annotation-marking-column{display:grid;gap:12px;position:sticky;top:14px;max-height:calc(100vh - 150px);overflow:auto}
+.annotation-column-heading{display:grid;gap:4px;padding-bottom:10px;border-bottom:1px solid #303b4b}
+.annotation-column-heading strong{font-size:13px;color:#edf2f8}
+.annotation-column-heading span{font-size:10px;color:#94a2b4;line-height:1.5}
+.annotation-paper-canvas{min-width:0;min-height:0}
+.annotation-paper-canvas>.manual-canvas{margin:0;min-height:100%;grid-template-rows:auto minmax(500px,1fr)}
+.annotation-paper-canvas .manual-canvas-toolbar{position:sticky;top:0;z-index:10;background:#172231;border-color:#34445a}
+.annotation-paper-canvas .manual-canvas-toolbar button.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.annotation-paper-canvas .canvas-toolbar-label{color:#8eb8ff}
+.annotation-paper-canvas .manual-canvas-stage{max-height:calc(100vh - 340px);min-height:560px}
+.annotation-question-list{display:grid;gap:10px}
+.annotation-question-card{display:grid;gap:9px;padding:11px;border:1px solid #303b4b;border-radius:9px;background:#111923}
+.annotation-question-top{display:flex;align-items:center;gap:8px}
+.annotation-question-top>span{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:6px;background:#1d3d68;color:#93bdff;font-size:10px;font-weight:800}
+.annotation-question-top>input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f0f4f9;font:inherit;font-size:12px;font-weight:700}
+.annotation-question-marks{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px}
+.annotation-question-marks>label{display:grid;gap:5px;color:#8f9daf;font-size:8px;font-weight:800;letter-spacing:.8px}
+.annotation-question-marks input{width:100%;min-width:0;height:35px;padding:6px 8px;border:1px solid #36465c;border-radius:7px;background:#0d1520;color:#f3f6fa;font:inherit;font-size:13px;font-weight:700}
+.annotation-question-marks>span{padding-bottom:9px;color:#8190a4}
+.annotation-question-card>textarea,.annotation-overall-feedback textarea{width:100%;resize:vertical;padding:8px 9px;border:1px solid #303d4e;border-radius:7px;background:#0d1520;color:#e9eff7;font:inherit;font-size:10px;line-height:1.5}
+.annotation-total-card{display:grid;gap:4px;padding:13px;border:1px solid #294a75;border-radius:9px;background:#13243a}
+.annotation-total-card>span,.annotation-overall-feedback label{color:#91a8c5;font-size:8px;font-weight:800;letter-spacing:1px}
+.annotation-total-card>strong{color:#f4f7fb;font-size:23px;font-weight:800}
+.annotation-total-card>strong small{color:#a9b8ca;font-size:13px}
+.annotation-total-card>em{color:#8db9fa;font-size:10px;font-style:normal;font-weight:700}
+.annotation-overall-feedback label{display:grid;gap:7px}
+.annotation-done-button{width:100%;justify-content:center;background:#2563eb;border-color:#2563eb}
+@media(max-width:1050px){.annotation-workspace{grid-template-columns:minmax(0,1fr) 310px}.annotation-marking-column{position:static;max-height:none}}
+@media(max-width:760px){.annotation-page{min-height:0}.annotation-page-header{align-items:flex-start;flex-direction:column}.annotation-workspace{grid-template-columns:1fr}.annotation-paper-column{min-height:0}.annotation-marking-column{max-height:none}.annotation-paper-canvas>.manual-canvas{grid-template-rows:auto minmax(420px,1fr)}.annotation-paper-canvas .manual-canvas-stage{max-height:70vh;min-height:420px}}
+
+
+/* Grade workspace: compact assessment materials and live quick-results dashboard. */
+.quick-results-panel{display:grid;gap:16px}
+.quick-results-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.quick-result-stat{display:grid;align-content:start;gap:9px;min-width:0;padding:13px;border:1px solid #303b4b;border-radius:10px;background:#121b28}
+.quick-result-stat>span{font-size:8px;font-weight:800;letter-spacing:.9px;color:#91a0b3}
+.quick-result-stat>strong{font-size:25px;line-height:1.1;font-weight:800;color:#f1f5f9;font-variant-numeric:tabular-nums}
+.quick-result-stat>strong small{font-size:12px;color:#91a0b3;font-weight:600}
+.quick-grade-value{color:#93bdff!important}
+.percentage-content{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.percentage-donut{width:76px;height:76px;flex:0 0 76px;border-radius:50%;display:grid;place-items:center}
+.percentage-donut>div{width:57px;height:57px;border-radius:50%;background:#121b28;display:grid;align-content:center;justify-items:center}
+.percentage-donut strong{font-size:15px;color:#f4f7fb;font-variant-numeric:tabular-nums}
+.percentage-donut small{font-size:7px;color:#8998aa}
+.percentage-legend{display:grid;gap:6px}
+.percentage-legend span{display:flex;align-items:center;gap:6px;font-size:8px;color:#9eabba}
+.percentage-legend i{width:7px;height:7px;border-radius:50%;background:#2563eb}
+.percentage-legend span+span i{background:#263244}
+.question-performance{display:grid;gap:12px;padding:14px;border:1px solid #303b4b;border-radius:10px;background:#121b28}
+.question-performance-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.question-performance-head strong{font-size:11px;color:#edf3fa}
+.question-performance-head span{font-size:8px;color:#8796a9}
+.question-bars{display:flex;align-items:stretch;gap:clamp(8px,2vw,18px);height:174px;overflow-x:auto;padding:5px 2px 0}
+.question-bar-item{display:grid;grid-template-rows:17px minmax(0,1fr) 18px;justify-items:center;gap:5px;min-width:34px;flex:1}
+.question-bar-item>strong{font-size:8px;color:#dce7f5;font-variant-numeric:tabular-nums}
+.question-bar-item>strong small{font-size:7px;color:#8292a6}
+.question-bar-track{display:flex;align-items:flex-end;justify-content:center;width:100%;max-width:38px;height:100%;overflow:hidden;border-radius:6px 6px 3px 3px;background:#202c3d}
+.question-bar-fill{width:100%;min-height:0;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#60a5fa,#2563eb);transition:height .2s ease}
+.question-bar-item>span{font-size:8px;font-weight:700;color:#aab8ca;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-results-empty{padding:20px 10px;text-align:center;color:#8998aa;font-size:9px}
+.quick-results-hint{margin:0;color:#8392a5;font-size:8px;line-height:1.5}
+.grade-materials-panel>.panel-title{margin-bottom:13px}
+.grade-no-scheme{display:flex;align-items:flex-start;gap:9px;margin:0 0 13px;padding:10px;border:1px solid #34445a;border-radius:8px;background:#121b28;color:#e2eaf4;cursor:pointer}
+.grade-no-scheme input{width:14px;height:14px;flex:0 0 auto;margin:2px 0 0;accent-color:#2563eb}
+.grade-no-scheme span{display:grid;gap:4px}
+.grade-no-scheme strong{font-size:9px;color:#eaf1fa}
+.grade-no-scheme small{font-size:8px;line-height:1.45;color:#91a0b3}
+.grade-material-upload{display:grid;gap:10px}
+.grade-material-upload .upload-card{padding:10px}
+.grade-material-upload .upload-select{min-height:82px}
+.grade-scan-entry{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #303b4b}
+.grade-scan-entry>div{display:grid;gap:4px}
+.grade-scan-entry strong{font-size:9px;color:#e4edf8}
+.grade-scan-entry span{font-size:8px;line-height:1.45;color:#91a0b3}
+.grade-scan-entry .secondary-button{justify-self:start}
+.assessment-file-status{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;font-size:8px;color:#91a0b3}
+.assessment-file-status span{display:flex;align-items:center;gap:6px}
+.assessment-file-status strong{color:#dce8f8;font-size:8px}
+@media(max-width:900px){.quick-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.quick-results-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-result-stat{padding:10px}.question-performance-head{align-items:flex-start;flex-direction:column}.grade-material-upload{grid-template-columns:1fr}}
+
+
+/* Uploaded student paper becomes the clickable entry to the annotation workspace. */
+.grade-paper-uploaded{position:relative;display:grid;gap:10px;padding:13px 38px 13px 12px;border:1px solid #31527a;border-radius:9px;background:#13243a}
+.grade-paper-uploaded>div{display:flex;align-items:center;gap:9px;min-width:0;color:#93bdff}
+.grade-paper-uploaded>div>span{display:grid;gap:4px;min-width:0}
+.grade-paper-uploaded>div strong{overflow:hidden;color:#eef5ff;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.grade-paper-uploaded>div small{color:#91a8c5;font-size:8px}
+.grade-paper-open{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:36px;padding:8px 10px;border:1px solid #2563eb;border-radius:7px;background:#2563eb;color:#fff;font-size:9px;font-weight:800;cursor:pointer}
+.grade-paper-open:hover{background:#1d4ed8}
+.grade-paper-remove{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:25px;height:25px;border:1px solid #40516a;border-radius:6px;background:#1b2a3d;color:#cbd5e1;cursor:pointer}
+.grade-paper-remove:hover{border-color:#a65b65;color:#ffb4b4}
+
+
+/* Grade actions now live in the Assessment Materials panel. */
+.grade-side-actions{display:grid;gap:9px;margin-top:16px;padding-top:14px;border-top:1px solid #303b4b}
+.grade-side-actions button{width:100%;min-height:40px;justify-content:center}
+.upload-scan-option{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:34px;margin-top:8px;padding:7px 10px;border:1px solid #34445a;border-radius:7px;background:#142033;color:#a9c9f7;font-size:9px;font-weight:800;cursor:pointer}
+.upload-scan-option:hover{border-color:#2563eb;background:#192c47;color:#d8e8ff}

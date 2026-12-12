@@ -33,3 +33,42 @@
 @media (max-width: 760px) {
   .result-row-actions { flex-wrap: wrap; justify-content: flex-start; }
 }
+
+.grade-student-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 14px}
+.grade-student-grid .field{min-width:0;margin-bottom:2px}
+.grade-student-grid .field input{min-width:0}
+@media(max-width:900px){.grade-student-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.grade-student-grid{grid-template-columns:1fr}}
+
+
+/* Keep the Grade page surface flat and make Overall Feedback a plain section. */
+.grade-feedback-flat{display:grid;gap:10px;padding:3px 1px 0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.grade-feedback-flat .panel-title{margin-bottom:2px}
+.grade-feedback-flat .panel-title>span{background:transparent;border-color:transparent;color:#8eb8ff;padding-left:0}
+.grade-feedback-flat .textarea{background:#10161f}
+.screen-stack:has(>.context-strip) .context-strip{border-radius:0;box-shadow:none}
+
+
+/* Overall Feedback sits directly beneath Quick Results in the main Grade column. */
+.grade-feedback-panel{width:100%;align-self:stretch;display:grid;gap:13px;padding:19px 20px;background:#171e28;border:1px solid #303b4a;border-radius:10px;box-shadow:none}
+.grade-feedback-panel .panel-title{margin-bottom:0}
+.grade-feedback-panel .panel-title>span{background:#1d2a3b;border:1px solid #344b68;color:#8eb8ff}
+.grade-feedback-panel .textarea{width:100%;min-height:112px;background:#10161f;border:1px solid #303a49;border-radius:8px;padding:12px 13px;font-size:11px;line-height:1.6}
+.grade-feedback-panel .textarea:focus{border-color:#2563eb}
+.grade-feedback-heading{display:flex;align-items:center;justify-content:space-between}
+
+/* Grade page: align Overall Feedback beneath Assessment Materials with the Quick Results bottom edge. */
+.grade-grid{grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+.grade-main,.grade-aside{display:contents}
+.grade-main>.panel:first-child{grid-column:1;grid-row:1}
+.grade-main>.quick-results-panel{grid-column:1;grid-row:2}
+.grade-aside>.grade-materials-panel{grid-column:2;grid-row:1}
+.grade-aside>.grade-feedback-panel{grid-column:2;grid-row:2;align-self:stretch;min-height:100%}
+.grade-feedback-panel{grid-template-rows:auto minmax(112px,1fr)}
+@media(max-width:900px){
+ .grade-grid{grid-template-rows:auto}
+ .grade-main,.grade-aside{display:grid}
+ .grade-aside{grid-template-columns:1fr}
+ .grade-main>.panel:first-child,.grade-main>.quick-results-panel,.grade-aside>.grade-materials-panel,.grade-aside>.grade-feedback-panel{grid-column:auto;grid-row:auto}
+ .grade-feedback-panel{grid-template-rows:auto auto}
+}
