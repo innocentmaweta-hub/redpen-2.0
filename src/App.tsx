@@ -234,6 +234,7 @@ function App({ user }: { user: User }) {
   ), [results, search, resultCourseFilter, resultInstitutionFilter, resultWorkbookFilter]);
   const navigate = (next: Screen) => { setScreen(next); setMobileNav(false); };
   const clearGradePage = () => {
+    if (aiBusy) { setToast('Wait for AI marking to finish before clearing this page.'); return; }
     if (!window.confirm('Clear this grading page? Unsaved student details, uploaded files, marks and feedback will be cleared. Saved results will remain unchanged.')) return;
     if (paperUrl) URL.revokeObjectURL(paperUrl);
     setReviewContext(null);
@@ -832,13 +833,15 @@ function App({ user }: { user: User }) {
     setBatchFiles(current => current.filter(item => item.id !== id));
   };
   const clearBatch = async () => {
-    if (!batchFiles.length) return;
+    if (batchBusy) { setToast('Wait for batch processing to finish before clearing this page.'); return false; }
+    if (!batchFiles.length) return true;
     const ids = batchFiles.map(file => file.id);
     const paths = batchFiles.map(file => file.storagePath).filter((path): path is string => Boolean(path));
     const { error } = await supabase.from('batch_job_files').delete().in('id', ids);
-    if (error) { setToast(`Could not clear batch: ${error.message}`); return; }
+    if (error) { setToast('Could not clear batch: ' + error.message); return false; }
     if (paths.length) await removeUnreferencedAssessmentFiles(paths);
     setBatchFiles([]);
+    return true;
   };
   const deleteResult = async (id: string) => {
     const row = results.find(item => item.id === id);
@@ -935,7 +938,8 @@ function App({ user }: { user: User }) {
           <div className="batch-analytics-panel">
             <div className="batch-analytics-heading"><div><span className="eyebrow">BATCH OVERVIEW</span><h2>Marking progress</h2><p>A live breakdown of papers in this batch.</p></div><div className="batch-heading-actions"><button type="button" className="clear-page-button" onClick={async () => {
               if (!window.confirm('Clear this batch page? Uploaded papers and the selected marking scheme will be removed from this batch. Saved results will remain in Results.')) return;
-              await clearBatch();
+              const cleared = await clearBatch();
+              if (!cleared) return;
               setBatchScheme(null);
               setBatchNoScheme(false);
               setBatchPreview(null);
