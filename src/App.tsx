@@ -90,7 +90,9 @@ function App({ user }: { user: User }) {
   const [billingStatus, setBillingStatus] = useState('Loading billing information…');
   const [billingSubscription, setBillingSubscription] = useState<any>(null);
   const [billingTransactions, setBillingTransactions] = useState<any[]>([]);
-  const [billingAssessmentId, setBillingAssessmentId] = useState('');
+  const [billingUsage, setBillingUsage] = useState<any>(null);
+  const [walletTransactions, setWalletTransactions] = useState<any[]>([]);
+  const [walletDepositAmount, setWalletDepositAmount] = useState('5000');
   const [appPreferences, setAppPreferences] = useState(() => {
     try { return { defaultMode:'manual', feedback:true, compactTables:false, language:'English', autosave:true, ...JSON.parse(localStorage.getItem('redpen-app-preferences-v1') || '{}') }; }
     catch { return { defaultMode:'manual', feedback:true, compactTables:false, language:'English', autosave:true }; }
@@ -99,16 +101,19 @@ function App({ user }: { user: User }) {
   useEffect(()=>{localStorage.setItem('redpen-app-preferences-v1',JSON.stringify(appPreferences));},[appPreferences]);
   const refreshBilling = async () => {
     setBillingStatus('Refreshing billing information…');
-    const [subscriptionResponse, transactionResponse] = await Promise.all([
+    const [subscriptionResponse, transactionResponse, summaryResponse] = await Promise.all([
       supabase.from('redpen_subscriptions').select('id,status,starts_at,ends_at,billing_products(name,interval,amount_mwk)').eq('user_id',user.id).eq('status','active').order('ends_at',{ascending:false}).limit(1),
       supabase.from('payment_transactions').select('id,tx_ref,amount_mwk,status,created_at,billing_products(name)').eq('user_id',user.id).order('created_at',{ascending:false}).limit(8),
+      supabase.functions.invoke('paychangu-payments',{body:{action:'billing_summary'}}),
     ]);
-    if(subscriptionResponse.error || transactionResponse.error) {
+    if(subscriptionResponse.error || transactionResponse.error || summaryResponse.error || summaryResponse.data?.error) {
       setBillingStatus('Billing records could not be loaded. Please try again.');
       return;
     }
     setBillingSubscription(subscriptionResponse.data?.[0] || null);
     setBillingTransactions(transactionResponse.data || []);
+    setBillingUsage(summaryResponse.data?.usage || null);
+    setWalletTransactions(summaryResponse.data?.wallet_transactions || []);
     setBillingStatus('Billing information is up to date.');
   };
   useEffect(()=>{ if(settingsSection==='billing') void refreshBilling(); },[settingsSection,user.id]);
@@ -116,6 +121,26 @@ function App({ user }: { user: User }) {
     const params=new URLSearchParams(window.location.search);
     if(params.has('payment')) { setScreen('settings'); setSettingsSection('billing'); }
   },[]);
+  const startWalletDeposit = async () => {
+    const amount = Number(walletDepositAmount);
+    if (!Number.isSafeInteger(amount) || amount < 50 || amount > 10000000) { setToast('Enter a whole-number deposit of at least MWK 50.'); return; }
+    if (billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const {data,error}=await supabase.functions.invoke('paychangu-payments',{body:{action:'create_wallet_checkout',amount_mwk:amount}});
+      if(error) {
+        let detail=data?.error||'';
+        const context=(error as any).context;
+        if(!detail && context && typeof context.clone==='function') { try { const body=await context.clone().json(); detail=body?.error||body?.message||''; } catch {} }
+        throw new Error(detail||error.message);
+      }
+      if(!data?.checkout_url) throw new Error(data?.error||'PayChangu did not return a checkout link.');
+      window.location.assign(data.checkout_url);
+    } catch(cause) {
+      setToast(cause instanceof Error?cause.message:'Could not start wallet deposit.');
+      setBillingBusy(false);
+    }
+  };
   const startPayment = async (productCode:string, assessmentId?:string) => {
     if(billingBusy) return;
     setBillingBusy(true);
@@ -1062,16 +1087,21 @@ function App({ user }: { user: User }) {
               {settingsSection==='ai' && <div className="panel settings-panel"><PanelTitle number="03" title="AI preferences" subtitle="Review AI marking behaviour and configuration."/><div className="integration-row"><div className="integration-icon"><Sparkles size={17}/></div><div><strong>AI grading service</strong><p>AI grading runs through the secured RedPen server function. Provider credentials are managed by the workspace administrator.</p></div><span className="status-pending">ADMIN CONFIGURED</span></div><div className="settings-note"><strong>Teacher review</strong><p>AI-generated marks and provisional criteria require teacher review before results are finalised.</p></div><div className="settings-control"><div><strong>Default to AI-assisted marking</strong><p>Start new grading sessions with AI selected.</p></div><button className={appPreferences.defaultMode==='ai'?'toggle-switch on':'toggle-switch'} onClick={()=>updatePreference('defaultMode',appPreferences.defaultMode==='ai'?'manual':'ai')}><span/></button></div></div>}
               {settingsSection==='personalization' && <div className="panel settings-panel"><PanelTitle number="04" title="Personalization" subtitle="Adjust the way information is presented."/><div className="settings-control"><div><strong>Interface density</strong><p>Choose standard or compact data layouts.</p></div><select value={appPreferences.compactTables?'compact':'comfortable'} onChange={e=>updatePreference('compactTables',e.target.value==='compact')}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div><div className="settings-note"><strong>Appearance</strong><p>RedPen currently uses its standard dark workspace appearance. Additional themes are not enabled yet.</p></div></div>}
               {settingsSection==='data' && <div className="panel settings-panel"><PanelTitle number="05" title="Data & storage" subtitle="Manage your cloud workspace records."/><div className="settings-control"><div><strong>Cloud workspace</strong><p>Workbooks, courses and grading results are stored in your private RedPen workspace.</p></div><span className="connection-pill"><span/> Connected</span></div><div className="settings-control"><div><strong>Export workspace backup</strong><p>Download workbooks, results and preferences as a JSON file.</p></div><button className="secondary-button" onClick={()=>{const blob=new Blob([JSON.stringify({workbooks,results,preferences:appPreferences},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='redpen-workspace-backup.json';a.click();URL.revokeObjectURL(url);}}>Export backup</button></div><div className="settings-note"><strong>Uploaded assessment files</strong><p>Original uploaded files are stored separately and are not included in this JSON backup.</p></div></div>}
-              {settingsSection==='billing' && <div className="panel settings-panel"><PanelTitle number="07" title="Billing & payments" subtitle="Manage your RedPen subscription and per-paper payments."/>
-                <div className="settings-note"><strong>Current subscription</strong><p>{billingSubscription ? `${billingSubscription.billing_products?.name || 'RedPen subscription'} · active until ${formatDate(billingSubscription.ends_at)}` : 'No active subscription is recorded for this account.'}</p></div>
+              {settingsSection==='billing' && <div className="panel settings-panel"><PanelTitle number="07" title="Billing & payments" subtitle="Choose a subscription or use your RedPen wallet. Successful AI grading is metered automatically."/>
+                <div className="settings-note"><strong>Current plan</strong><p>{billingSubscription ? billingSubscription.billing_products?.name + ' · active until ' + formatDate(billingSubscription.ends_at) : 'No active subscription. Your wallet will be used for grading.'}</p></div>
                 <div className="billing-plan-grid">
-                  <div className="billing-plan"><span className="eyebrow">MONTHLY</span><strong>MWK 15,000</strong><p>One month of RedPen access.</p><button className="primary-button" disabled={billingBusy} onClick={()=>void startPayment('monthly_subscription')}>{billingBusy?'Starting…':'Choose monthly'}</button></div>
-                  <div className="billing-plan"><span className="eyebrow">ANNUAL</span><strong>MWK 140,000</strong><p>One year of RedPen access.</p><button className="primary-button" disabled={billingBusy} onClick={()=>void startPayment('annual_subscription')}>{billingBusy?'Starting…':'Choose annual'}</button></div>
+                  <div className="billing-plan"><span className="eyebrow">MONTHLY · 20 PAPERS / DAY</span><strong>MWK 15,000</strong><p>Up to 20 successfully graded papers each day. Daily allowance resets at midnight Malawi time.</p><button className="primary-button" disabled={billingBusy} onClick={()=>void startPayment('monthly_subscription')}>{billingBusy?'Starting…':'Choose monthly'}</button></div>
+                  <div className="billing-plan"><span className="eyebrow">YEARLY · 30 PAPERS / DAY</span><strong>MWK 140,000</strong><p>Up to 30 successfully graded papers each day for one year. Best value for regular marking.</p><button className="primary-button" disabled={billingBusy} onClick={()=>void startPayment('annual_subscription')}>{billingBusy?'Starting…':'Choose yearly'}</button></div>
                 </div>
-                <div className="settings-control"><div><strong>Per-paper grading</strong><p>MWK 50 per saved assessment. Select a saved paper to start its payment.</p></div><select value={billingAssessmentId} onChange={e=>setBillingAssessmentId(e.target.value)}><option value="">Select a saved paper</option>{results.filter(item=>item.assessmentId).map(item=><option key={item.assessmentId} value={item.assessmentId}>{item.student.name} · {item.courseName} · {formatDate(item.date)}</option>)}</select></div>
-                <div className="settings-actions"><button className="secondary-button" disabled={billingBusy||!billingAssessmentId} onClick={()=>void startPayment('per_paper',billingAssessmentId)}>Pay MWK 50 for selected paper</button><button className="text-action" onClick={()=>void refreshBilling()}>Refresh billing status</button></div>
-                <div className="settings-note"><strong>Payment status</strong><p>{billingStatus}</p>{new URLSearchParams(window.location.search).has('payment')&&<p>Payment return received. The verified transaction will appear below once PayChangu confirms it.</p>}</div>
-                <div className="billing-history"><strong>Recent transactions</strong>{billingTransactions.length?billingTransactions.map(tx=><div className="billing-history-row" key={tx.id}><span>{tx.billing_products?.name||'RedPen payment'}<small>{formatDate(tx.created_at)}</small></span><span>MWK {Number(tx.amount_mwk).toLocaleString()} · {tx.status}</span></div>):<p>No payments have been recorded yet.</p>}</div>
+                <div className="billing-wallet-card">
+                  <div><span className="eyebrow">REDPEN WALLET</span><strong>MWK {Number(billingUsage?.wallet_balance||0).toLocaleString()}</strong><p>Deposit any amount from MWK 50. Each successfully graded paper costs MWK 50 when wallet billing applies.</p></div>
+                  <div className="billing-wallet-deposit"><label htmlFor="wallet-deposit-amount">Deposit amount (MWK)</label><input id="wallet-deposit-amount" type="number" min="50" step="1" value={walletDepositAmount} onChange={e=>setWalletDepositAmount(e.target.value)} /><button className="primary-button" disabled={billingBusy} onClick={()=>void startWalletDeposit()}>{billingBusy?'Starting…':'Deposit to wallet'}</button></div>
+                </div>
+                {billingUsage && <div className="billing-usage-card"><strong>Today’s grading allowance</strong><div className="billing-usage-stats"><span>{billingUsage.mode==='wallet'?'Wallet billing':billingUsage.mode==='yearly'?'Yearly subscription':'Monthly subscription'}</span><b>{billingUsage.mode==='wallet'?'MWK '+Number(billingUsage.wallet_balance||0).toLocaleString()+' available':billingUsage.used_today+' of '+billingUsage.daily_limit+' papers used'}</b></div>{billingUsage.daily_limit>0&&<div className="billing-usage-track"><i style={{width:(Math.min(100,(Number(billingUsage.used_today||0)/Number(billingUsage.daily_limit||1))*100))+'%'}}/></div>}<p>{billingUsage.mode==='wallet'?'Wallet is charged only after a paper is graded successfully.':billingUsage.remaining_today+' subscription papers remain today. When the daily limit is reached, RedPen can use your wallet balance.'}</p></div>}
+                <div className="settings-actions"><button className="text-action" onClick={()=>void refreshBilling()}>Refresh billing status</button></div>
+                <div className="settings-note"><strong>Payment status</strong><p>{billingStatus}</p>{new URLSearchParams(window.location.search).has('payment')&&<p>Payment return received. Refresh billing status after PayChangu confirms the transaction.</p>}</div>
+                <div className="billing-history"><strong>Recent wallet activity</strong>{walletTransactions.length?walletTransactions.map(tx=><div className="billing-history-row" key={tx.id}><span>{tx.description||tx.transaction_type}<small>{formatDate(tx.created_at)}</small></span><span>{Number(tx.amount_mwk)>0?'+':''}MWK {Number(tx.amount_mwk).toLocaleString()}</span></div>):<p>No wallet activity yet.</p>}</div>
+                <div className="billing-history"><strong>Recent payments</strong>{billingTransactions.length?billingTransactions.map(tx=><div className="billing-history-row" key={tx.id}><span>{tx.billing_products?.name||'RedPen payment'}<small>{formatDate(tx.created_at)}</small></span><span>MWK {Number(tx.amount_mwk).toLocaleString()} · {tx.status}</span></div>):<p>No payments have been recorded yet.</p>}</div>
               </div>}
               {settingsSection==='account' && <div className="panel settings-panel"><PanelTitle number="06" title="Account" subtitle="Your RedPen sign-in and session."/><div className="account-identity"><div className="account-avatar">{(user.email||'RP').slice(0,2).toUpperCase()}</div><div><strong>{user.email||'RedPen account'}</strong><p>Signed in to RedPen cloud workspace</p></div><span className="connection-pill"><span/> Active</span></div><div className="settings-control"><div><strong>Sign out</strong><p>End this session on the current device.</p></div><button className="secondary-button" onClick={()=>{void supabase.auth.signOut();}}>Sign out</button></div><div className="settings-note"><strong>Account management</strong><p>Password management and account deletion are not yet available as self-service controls here.</p></div></div>}
               <div className="settings-save-row"><span><CheckCircle2 size={15}/> Preferences save automatically on this device.</span><button className="text-action" onClick={()=>setAppPreferences({defaultMode:'manual',feedback:true,compactTables:false,language:'English',autosave:true})}>Reset preferences</button></div>
