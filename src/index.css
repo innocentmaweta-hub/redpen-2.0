@@ -297,7 +297,7 @@
   background:
     radial-gradient(ellipse at 77% 54%,#513f24 0%,transparent 27%),
     radial-gradient(ellipse at 88% 18%,#183b68 0%,transparent 34%),
-    radial-gradient(ellipse at 8% 100%,#4a252b 0%,transparent 28%),
+    radial-gradient(ellipse at 8% 100%,#183b68 0%,transparent 28%),
     linear-gradient(110deg,#202b3b,#171e28 75%);
 }
 .dashboard-screen .welcome-banner h1 em{color:#e8b45c}
@@ -313,13 +313,13 @@
 .dashboard-screen .ring-two{border-color:#e8b45c35}
 .dashboard-screen .art-sheet{box-shadow:12px 15px 30px #0008,0 0 0 1px #e8b45c30}
 .dashboard-screen .sheet-top span:last-child{background:#2563eb}
-.dashboard-screen .sheet-mark{border-color:#df6972;color:#df6972}
+.dashboard-screen .sheet-mark{border-color:#78aaff;color:#78aaff}
 .dashboard-screen .art-badge{
-  background:#30252a;color:#f0c36f;border-color:#89505a
+  background:#1d3554;color:#f0c36f;border-color:#3b5c87
 }
 .dashboard-screen .metric-card:nth-child(1) .metric-icon{background:#1d3554;color:#78aaff}
 .dashboard-screen .metric-card:nth-child(2) .metric-icon{background:#3a3020;color:#f0c36f}
-.dashboard-screen .metric-card:nth-child(3) .metric-icon{background:#42272d;color:#f08a92}
+.dashboard-screen .metric-card:nth-child(3) .metric-icon{background:#1d3554;color:#78aaff}
 .dashboard-screen .metric-card:nth-child(4) .metric-icon{background:#1d3554;color:#78aaff}
 .dashboard-screen .text-action{color:#78aaff}
 .dashboard-screen .text-action:hover{color:#b4d1ff}
@@ -329,9 +329,9 @@
 .dashboard-screen .outline-wide:hover{background:#1b2b40;border-color:#5688ca;color:#d3e4ff}
 .dashboard-screen .selection-icon{background:#3a3020;color:#f0c36f}
 .dashboard-screen .full-button{
-  background:#df6972;color:#fff;border-color:#e47c84;box-shadow:0 5px 16px #df697220
+  background:#2563eb;color:#fff;border-color:#3978ed;box-shadow:0 5px 16px #2563eb30
 }
-.dashboard-screen .full-button:hover{background:#e47c84}
-.dashboard-screen .recent-avatar{background:#42272d;color:#f08a92}
+.dashboard-screen .full-button:hover{background:#3978ed}
+.dashboard-screen .recent-avatar{background:#1d3554;color:#78aaff}
 .dashboard-screen .recent-row>b{color:#78aaff}
 .dashboard-screen .recent-row>em{color:#f0c36f}
