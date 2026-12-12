@@ -233,6 +233,25 @@ function App({ user }: { user: User }) {
     [r.student.name, r.student.id, r.courseName, r.institutionName, r.workbookName, r.grade].join(' ').toLowerCase().includes(search.toLowerCase())
   ), [results, search, resultCourseFilter, resultInstitutionFilter, resultWorkbookFilter]);
   const navigate = (next: Screen) => { setScreen(next); setMobileNav(false); };
+  const clearGradePage = () => {
+    if (!window.confirm('Clear this grading page? Unsaved student details, uploaded files, marks and feedback will be cleared. Saved results will remain unchanged.')) return;
+    if (paperUrl) URL.revokeObjectURL(paperUrl);
+    setReviewContext(null);
+    setStudent({ name: '', id: '', className: '' });
+    setAssessmentName('');
+    setDateOfSitting('');
+    setAdditionalInfo('');
+    setScheme(null);
+    setNoScheme(false);
+    setPaper(null);
+    setPaperUrl('');
+    setPaperAnnotations({});
+    setQuestions([{ id: uid(), label: 'Question 1', max: 10, score: 0, feedback: '' }]);
+    setOverallFeedback('');
+    setMode('manual');
+    setAiGradingMeta(null);
+    setToast('Grading page cleared. Saved results were not changed.');
+  };
   const startGrading = () => { setReviewContext(null); setStudent({ name: '', id: '', className: '' }); setScheme(null); setNoScheme(false); setPaper(null); setPaperUrl(''); setQuestions([{ id: uid(), label: 'Question 1', max: 10, score: 0, feedback: '' }]); setPaperAnnotations({}); setOverallFeedback(''); setMode('manual'); setAiGradingMeta(null); navigate('grade'); };
   const finishAnnotation = () => {
     if (marksModeEnabled) {
@@ -904,7 +923,7 @@ function App({ user }: { user: User }) {
           </div>}
         </section>}
         {screen==='dashboard' && <Dashboard workbooks={workbooks} results={results} activeWorkbook={activeWorkbook} activeCourse={activeCourse} onStart={startGrading} onNewWorkbook={() => setModal('workbook')} onNewCourse={() => setModal('course')} onNavigate={navigate} onSelectWorkbook={id => { setActiveWorkbookId(id); const c=workbooks.find(w=>w.id===id)?.courses[0]; setActiveCourseId(c?.id||''); }}/>}
-        {screen==='grade' && <section className="screen-stack"><div className="context-strip"><div><BookOpen size={16}/><span>{activeWorkbook?.name || 'No workbook selected'}</span><ChevronDown size={13}/></div><span className="strip-dot"/><span>{activeCourse ? activeCourse.code+' · '+activeCourse.name : 'No course selected'}</span><button onClick={() => setModal(activeWorkbook?'course':'workbook')}>{activeWorkbook?'Add course':'Create workbook'}</button></div>
+        {screen==='grade' && <section className="screen-stack"><div className="context-strip"><div><BookOpen size={16}/><span>{activeWorkbook?.name || 'No workbook selected'}</span><ChevronDown size={13}/></div><span className="strip-dot"/><span>{activeCourse ? activeCourse.code+' · '+activeCourse.name : 'No course selected'}</span><div className="grade-context-actions"><button type="button" className="clear-page-button" onClick={clearGradePage}>Clear</button><button onClick={() => setModal(activeWorkbook?'course':'workbook')}>{activeWorkbook?'Add course':'Create workbook'}</button></div></div>
           <div className="grade-grid"><div className="grade-main"><div className="panel"><PanelTitle number="01" title="Student information" subtitle="Identify whose paper you are marking."/><div className="form-grid grade-student-grid"><Field label="Student name"><input value={student.name} onChange={e=>setStudent(s=>({...s,name:e.target.value}))} placeholder="Enter full name"/></Field><Field label="Student ID / Examination number"><input value={student.id} onChange={e=>setStudent(s=>({...s,id:e.target.value}))} placeholder="e.g. MSCE-2026-001"/></Field><Field label="Class / Form"><input value={student.className} onChange={e=>setStudent(s=>({...s,className:e.target.value}))} placeholder="e.g. Form 4"/></Field><Field label="Assessment"><input value={assessmentName} onChange={e=>setAssessmentName(e.target.value)} placeholder="e.g. End of term examination"/></Field><Field label="Date of sitting"><input type="date" value={dateOfSitting} onChange={e=>setDateOfSitting(e.target.value)}/></Field><Field label="Additional information"><input value={additionalInfo} onChange={e=>setAdditionalInfo(e.target.value)} placeholder="Optional details"/></Field></div></div>
           <div className="panel quick-results-panel"><PanelTitle number="03" title="Quick results" subtitle="Live performance summary based on the marks recorded in annotation."/><div className="quick-results-grid"><div className="quick-result-stat total-stat"><span>TOTAL SCORE</span><strong>{earnedMarks}<small> / {totalMarks}</small></strong></div><div className="quick-result-stat percentage-stat"><span>PERCENTAGE</span><div className="percentage-content"><div className="percentage-donut" style={{background: totalMarks ? 'conic-gradient(#2563eb '+Math.max(0,Math.min(100,percentage))+'%, #263244 0)' : 'conic-gradient(#263244 100%, #263244 0)'}}><div><strong>{percentage}%</strong><small>score</small></div></div><div className="percentage-legend"><span><i/> Achieved</span><span><i/> Remaining</span></div></div></div><div className="quick-result-stat"><span>GRADE</span><strong className="quick-grade-value">{totalMarks ? gradeFor(percentage) : '—'}</strong></div><div className="quick-result-stat"><span>QUESTIONS MARKED</span><strong>{questions.filter(q=>q.score>0||Boolean(q.feedback.trim())).length}<small> / {questions.length}</small></strong></div></div><div className="question-performance"><div className="question-performance-head"><strong>Question performance</strong><span>Marks awarded against maximum marks</span></div>{questions.length ? <div className="question-bars">{questions.map((q,i)=>{const max=Math.max(0,Number(q.max)||0);const score=Math.max(0,Math.min(max,Number(q.score)||0));const height=max?score/max*100:0;return <div className="question-bar-item" key={q.id}><strong>{score}<small>/{max}</small></strong><div className="question-bar-track"><div className="question-bar-fill" style={{height:height+'%'}}/></div><span title={q.label}>Q{i+1}</span></div>;})}</div> : <div className="quick-results-empty">Question marks will appear here once they are added in Paper Annotation.</div>}</div><p className="quick-results-hint">To enter or adjust question marks, open the paper annotation workspace from the student paper preview.</p></div>
 
@@ -914,7 +933,14 @@ function App({ user }: { user: User }) {
         {screen==='batch' && <section className="screen-stack batch-screen">
           <PageHeading eyebrow="MULTIPLE PAPERS" title="Batch grading" description="Mark a full set of student papers together, then review each paper in the same detailed workspace."/>
           <div className="batch-analytics-panel">
-            <div className="batch-analytics-heading"><div><span className="eyebrow">BATCH OVERVIEW</span><h2>Marking progress</h2><p>A live breakdown of papers in this batch.</p></div><span className="batch-total-pill">{batchFiles.length} {batchFiles.length===1?'paper':'papers'}</span></div>
+            <div className="batch-analytics-heading"><div><span className="eyebrow">BATCH OVERVIEW</span><h2>Marking progress</h2><p>A live breakdown of papers in this batch.</p></div><div className="batch-heading-actions"><button type="button" className="clear-page-button" onClick={async () => {
+              if (!window.confirm('Clear this batch page? Uploaded papers and the selected marking scheme will be removed from this batch. Saved results will remain in Results.')) return;
+              await clearBatch();
+              setBatchScheme(null);
+              setBatchNoScheme(false);
+              setBatchPreview(null);
+              setToast('Batch page cleared. Saved results were not changed.');
+            }}>Clear</button><span className="batch-total-pill">{batchFiles.length} {batchFiles.length===1?'paper':'papers'}</span></div></div>
             <div className="batch-analytics-content">
               <div className="batch-donut-wrap">
                 <div className="batch-donut" style={{background:batchFiles.length ? 'conic-gradient(#2563eb 0% '+(batchCompletedCount/batchFiles.length*100)+'%, #e6a23c '+(batchCompletedCount/batchFiles.length*100)+'% '+((batchCompletedCount+batchReviewCount)/batchFiles.length*100)+'%, #df6972 '+((batchCompletedCount+batchReviewCount)/batchFiles.length*100)+'% '+(batchProcessedCount/batchFiles.length*100)+'%, #344255 '+(batchProcessedCount/batchFiles.length*100)+'% 100%)' : 'conic-gradient(#344255 0% 100%)'}}><div><strong>{batchFiles.length ? Math.round(batchProcessedCount/batchFiles.length*100) : 0}%</strong><small>processed</small></div></div>
