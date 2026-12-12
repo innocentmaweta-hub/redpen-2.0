@@ -185,10 +185,14 @@
 .batch-scheme-choice button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 11px;border:1px solid transparent;border-radius:6px;background:transparent;color:#94a2b3;font-size:9px;font-weight:700;white-space:nowrap;cursor:pointer;transition:all .15s}
 .batch-scheme-choice button:hover{color:#dce7f5;background:#1d2a3b}
 .batch-scheme-choice button.active{border-color:#355b91;background:#213650;color:#b6d2fa;box-shadow:0 1px 3px #0003}
-.batch-scheme-upload{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(200px,1fr);gap:15px;align-items:end;padding:13px 14px;margin-bottom:15px;background:#141b25;border:1px solid #303b49;border-radius:9px}
-.batch-scheme-upload .field{margin:0;min-width:0}
-.batch-scheme-upload .field input{width:100%;font-size:10px}
-.batch-scheme-upload .batch-scheme-note{grid-column:auto;margin:0;min-width:0;overflow-wrap:anywhere}
+.batch-upload-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px;align-items:stretch;margin-bottom:15px}
+.batch-upload-grid.no-scheme{grid-template-columns:1fr}
+.batch-upload-grid .batch-drop{min-width:0;margin:0}
+.batch-scheme-drop{border-color:#405a7a;background:linear-gradient(135deg,#1a2a3e,#151e2a)}
+.batch-scheme-drop:hover{border-color:#6c9fe5;background:#1d3048}
+.batch-scheme-drop .upload-circle{background:#223752;color:#a8caff}
+.batch-paper-drop{background:linear-gradient(135deg,#172334,#141b25)}
+@media(max-width:700px){.batch-upload-grid{grid-template-columns:1fr;gap:11px}}
 .batch-no-scheme-note{display:flex;align-items:center;gap:8px;margin-bottom:15px;padding:11px 13px;border:1px solid #65502e;border-radius:8px;background:#2b251c;color:#d8bb87;font-size:9px}
 .batch-no-scheme-note svg{flex:none;color:#e6b45f}
 @media(max-width:900px){.batch-analytics-content{grid-template-columns:1fr}.batch-donut-wrap{justify-content:flex-start}.batch-setup-heading{grid-template-columns:minmax(0,1fr) auto}.batch-setup-heading .batch-step-icon{grid-column:2;grid-row:1}.batch-scheme-choice{grid-column:1/-1;grid-row:2;justify-self:start}}
