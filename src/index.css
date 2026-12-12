@@ -39,3 +39,11 @@
 .grade-student-grid .field input{min-width:0}
 @media(max-width:900px){.grade-student-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.grade-student-grid{grid-template-columns:1fr}}
+
+
+/* Keep the Grade page surface flat and make Overall Feedback a plain section. */
+.grade-feedback-flat{display:grid;gap:10px;padding:3px 1px 0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.grade-feedback-flat .panel-title{margin-bottom:2px}
+.grade-feedback-flat .panel-title>span{background:transparent;border-color:transparent;color:#8eb8ff;padding-left:0}
+.grade-feedback-flat .textarea{background:#10161f}
+.screen-stack:has(>.context-strip) .context-strip{border-radius:0;box-shadow:none}
