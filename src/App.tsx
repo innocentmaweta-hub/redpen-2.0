@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import {
-  Activity, Archive, ArrowLeft, Award, BarChart3, BookOpen, Bot, Check, CheckCircle2,
+  Activity, Archive, Camera, Wallet, ArrowLeft, Award, BarChart3, BookOpen, Bot, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleHelp, ClipboardList, Clock3, FilePlus2, FileText,
   FolderOpen, GraduationCap, Layers, LayoutDashboard, LogOut, Menu, MessageSquare, MoreHorizontal, Eye,
   PanelLeftClose, Plus, Printer, Save, Search, Settings, ShieldCheck, Sparkles, Trash2,
@@ -14,7 +14,7 @@ import { exportResultsExcel, exportResultsPdf } from './lib/reportExports';
 import ManualPaperCanvas from './components/ManualPaperCanvas';
 import './features.css';
 
-type Screen = 'dashboard' | 'grade' | 'results' | 'history' | 'batch' | 'institutions' | 'settings';
+type Screen = 'dashboard' | 'grade' | 'annotation' | 'results' | 'history' | 'batch' | 'institutions' | 'settings';
 type Question = { id: string; label: string; max: number; score: number; feedback: string };
 type Course = { id: string; code: string; name: string; year: string; term: string; schemeName?: string };
 type Workbook = { id: string; name: string; institution: string; createdAt: string; courses: Course[] };
@@ -42,12 +42,16 @@ function App({ user }: { user: User }) {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [mode, setMode] = useState<'manual' | 'ai'>('manual');
   const [student, setStudent] = useState<Student>({ name: '', id: '', className: '' });
+  const [assessmentName, setAssessmentName] = useState('');
+  const [dateOfSitting, setDateOfSitting] = useState('');
+  const [additionalInfo, setAdditionalInfo] = useState('');
   const [scheme, setScheme] = useState<File | null>(null);
   const [noScheme, setNoScheme] = useState(false);
   const [paper, setPaper] = useState<File | null>(null);
+  const [paperUploadTarget, setPaperUploadTarget] = useState<'grade' | 'batch' | 'grade-scheme' | 'batch-scheme' | null>(null);
+  const [paperUploadDragging, setPaperUploadDragging] = useState(false);
   const [paperUrl, setPaperUrl] = useState('');
   const [paperAnnotations, setPaperAnnotations] = useState<Record<string, string>>({});
-  const [annotationOpen, setAnnotationOpen] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([{ id: uid(), label: 'Question 1', max: 10, score: 0, feedback: '' }]);
   const [overallFeedback, setOverallFeedback] = useState('');
   const [search, setSearch] = useState('');
@@ -81,11 +85,87 @@ function App({ user }: { user: User }) {
   const [members, setMembers] = useState<any[]>([]);
   const [institutionBusy, setInstitutionBusy] = useState(false);
   const [institutionName, setInstitutionName] = useState('');
+  const [settingsSection, setSettingsSection] = useState<'general'|'marking'|'ai'|'personalization'|'data'|'account'|'billing'>('general');
+  const [billingBusy, setBillingBusy] = useState(false);
+  const [billingStatus, setBillingStatus] = useState('Loading billing information…');
+  const [billingSubscription, setBillingSubscription] = useState<any>(null);
+  const [billingTransactions, setBillingTransactions] = useState<any[]>([]);
+  const [billingUsage, setBillingUsage] = useState<any>(null);
+  const [walletTransactions, setWalletTransactions] = useState<any[]>([]);
+  const [walletDepositAmount, setWalletDepositAmount] = useState('5000');
+  const [appPreferences, setAppPreferences] = useState(() => {
+    try { return { defaultMode:'manual', feedback:true, compactTables:false, language:'English', autosave:true, ...JSON.parse(localStorage.getItem('redpen-app-preferences-v1') || '{}') }; }
+    catch { return { defaultMode:'manual', feedback:true, compactTables:false, language:'English', autosave:true }; }
+  });
+  const updatePreference = (key:string,value:any) => { setAppPreferences((current:any)=>({...current,[key]:value})); if(key==='defaultMode') setMode(value==='ai'?'ai':'manual'); };
+  useEffect(()=>{localStorage.setItem('redpen-app-preferences-v1',JSON.stringify(appPreferences));},[appPreferences]);
+  const refreshBilling = async () => {
+    setBillingStatus('Refreshing billing information…');
+    const [subscriptionResponse, transactionResponse, summaryResponse] = await Promise.all([
+      supabase.from('redpen_subscriptions').select('id,status,starts_at,ends_at,billing_products(name,interval,amount_mwk)').eq('user_id',user.id).eq('status','active').order('ends_at',{ascending:false}).limit(1),
+      supabase.from('payment_transactions').select('id,tx_ref,amount_mwk,status,created_at,billing_products(name)').eq('user_id',user.id).order('created_at',{ascending:false}).limit(8),
+      supabase.functions.invoke('paychangu-payments',{body:{action:'billing_summary'}}),
+    ]);
+    if(subscriptionResponse.error || transactionResponse.error || summaryResponse.error || summaryResponse.data?.error) {
+      setBillingStatus('Billing records could not be loaded. Please try again.');
+      return;
+    }
+    setBillingSubscription(subscriptionResponse.data?.[0] || null);
+    setBillingTransactions(transactionResponse.data || []);
+    setBillingUsage(summaryResponse.data?.usage || null);
+    setWalletTransactions(summaryResponse.data?.wallet_transactions || []);
+    setBillingStatus('Billing information is up to date.');
+  };
+  useEffect(()=>{ if(settingsSection==='billing') void refreshBilling(); },[settingsSection,user.id]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.has('payment')) { setScreen('settings'); setSettingsSection('billing'); }
+  },[]);
+  const startWalletDeposit = async () => {
+    const amount = Number(walletDepositAmount);
+    if (!Number.isSafeInteger(amount) || amount < 50 || amount > 10000000) { setToast('Enter a whole-number deposit of at least MWK 50.'); return; }
+    if (billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const {data,error}=await supabase.functions.invoke('paychangu-payments',{body:{action:'create_wallet_checkout',amount_mwk:amount}});
+      if(error) {
+        let detail=data?.error||'';
+        const context=(error as any).context;
+        if(!detail && context && typeof context.clone==='function') { try { const body=await context.clone().json(); detail=body?.error||body?.message||''; } catch {} }
+        throw new Error(detail||error.message);
+      }
+      if(!data?.checkout_url) throw new Error(data?.error||'PayChangu did not return a checkout link.');
+      window.location.assign(data.checkout_url);
+    } catch(cause) {
+      setToast(cause instanceof Error?cause.message:'Could not start wallet deposit.');
+      setBillingBusy(false);
+    }
+  };
+  const startPayment = async (productCode:string, assessmentId?:string) => {
+    if(billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const {data,error}=await supabase.functions.invoke('paychangu-payments',{body:{action:'create_checkout',product_code:productCode,...(assessmentId?{assessment_id:assessmentId}:{})}});
+      if(error) {
+        let detail=data?.error||'';
+        const context=(error as any).context;
+        if(!detail && context && typeof context.clone==='function') { try { const body=await context.clone().json(); detail=body?.error||body?.message||''; } catch {} }
+        throw new Error(detail||error.message);
+      }
+      if(!data?.checkout_url) throw new Error(data?.error||'PayChangu did not return a checkout link.');
+      window.location.assign(data.checkout_url);
+    } catch(cause) {
+      setToast(cause instanceof Error?cause.message:'Could not start payment.');
+      setBillingBusy(false);
+    }
+  };
+
 
   useEffect(() => {
     if (skipNextCloudSave.current) { skipNextCloudSave.current = false; return; }
     const snapshot = { workbooks, results, sync_token: uid() };
     localStorage.setItem(STORE, JSON.stringify(snapshot));
+    if (!appPreferences.autosave) return;
     const timer = window.setTimeout(async () => {
       const { error } = await supabase.from('workspace_snapshots').upsert(
         { user_id: user.id, data: snapshot, updated_at: new Date().toISOString() },
@@ -94,7 +174,7 @@ function App({ user }: { user: User }) {
       if (error) console.error('RedPen cloud save failed:', error.message);
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [workbooks, results, user.id]);
+  }, [workbooks, results, user.id, appPreferences.autosave]);
   useEffect(() => () => { if (paperUrl) URL.revokeObjectURL(paperUrl); }, [paperUrl]);
   useEffect(() => {
     const receiveCloudWorkspace = (event: Event) => {
@@ -220,6 +300,26 @@ function App({ user }: { user: User }) {
     [r.student.name, r.student.id, r.courseName, r.institutionName, r.workbookName, r.grade].join(' ').toLowerCase().includes(search.toLowerCase())
   ), [results, search, resultCourseFilter, resultInstitutionFilter, resultWorkbookFilter]);
   const navigate = (next: Screen) => { setScreen(next); setMobileNav(false); };
+  const clearGradePage = () => {
+    if (aiBusy) { setToast('Wait for AI marking to finish before clearing this page.'); return; }
+    if (!window.confirm('Clear this grading page? Unsaved student details, uploaded files, marks and feedback will be cleared. Saved results will remain unchanged.')) return;
+    if (paperUrl) URL.revokeObjectURL(paperUrl);
+    setReviewContext(null);
+    setStudent({ name: '', id: '', className: '' });
+    setAssessmentName('');
+    setDateOfSitting('');
+    setAdditionalInfo('');
+    setScheme(null);
+    setNoScheme(false);
+    setPaper(null);
+    setPaperUrl('');
+    setPaperAnnotations({});
+    setQuestions([{ id: uid(), label: 'Question 1', max: 10, score: 0, feedback: '' }]);
+    setOverallFeedback('');
+    setMode('manual');
+    setAiGradingMeta(null);
+    setToast('Grading page cleared. Saved results were not changed.');
+  };
   const startGrading = () => { setReviewContext(null); setStudent({ name: '', id: '', className: '' }); setScheme(null); setNoScheme(false); setPaper(null); setPaperUrl(''); setQuestions([{ id: uid(), label: 'Question 1', max: 10, score: 0, feedback: '' }]); setPaperAnnotations({}); setOverallFeedback(''); setMode('manual'); setAiGradingMeta(null); navigate('grade'); };
   const finishAnnotation = () => {
     if (marksModeEnabled) {
@@ -233,8 +333,9 @@ function App({ user }: { user: User }) {
       }
       if (earnedMarks > maximum) { setToast('The awarded marks exceed the maximum possible marks. Correct the total or the annotations before finishing.'); return; }
     }
-    setAnnotationOpen(false);
+    navigate('grade');
   };
+  const openAnnotation = () => navigate('annotation');
   const onPaper = (file?: File) => { if (!file) return; if (file.size > 25 * 1024 * 1024) { setToast('Please choose a file smaller than 25 MB.'); return; } setPaper(file); setPaperAnnotations({}); if (paperUrl) URL.revokeObjectURL(paperUrl); setPaperUrl(URL.createObjectURL(file)); };
   const runAiGrading = async (schemeFile = (noScheme ? null : scheme), paperFile = paper) => {
     if ((!schemeFile && !noScheme) || !paperFile) { setToast('Choose a marking scheme or select No marking scheme, then upload the student paper.'); return null; }
@@ -317,6 +418,8 @@ function App({ user }: { user: User }) {
     }
     const assessmentId = uid();
     const uploadedPaths: string[] = [];
+    let manualUsageRequestId: string | null = null;
+    let manualUsageReserved = false;
     const uploadAssessmentFile = async (file: File | null, kind: 'scheme' | 'paper') => {
       if (!file) return null;
       const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'file';
@@ -331,6 +434,12 @@ function App({ user }: { user: User }) {
     };
     let saveStage = 'Preparing assessment files';
     try {
+      if (!aiGradingMeta) {
+        manualUsageRequestId = uid();
+        const { data: usageData, error: usageError } = await supabase.functions.invoke('paychangu-payments', { body: { action: 'manual_usage', stage: 'reserve', request_id: manualUsageRequestId } });
+        if (usageError || usageData?.error) throw new Error(usageData?.error || usageError?.message || 'Your grading allowance could not be confirmed.');
+        manualUsageReserved = true;
+      }
       saveStage = 'Uploading student paper / marking scheme';
       const schemePath = await uploadAssessmentFile(noScheme ? null : scheme, 'scheme');
       const paperPath = await uploadAssessmentFile(paper, 'paper');
@@ -362,6 +471,13 @@ function App({ user }: { user: User }) {
         await supabase.from('students').delete().eq('id', studentRow.id);
         throw new Error(resultError.message || JSON.stringify(resultError));
       }
+      if (manualUsageReserved && manualUsageRequestId) {
+        const { data: commitData, error: commitError } = await supabase.functions.invoke('paychangu-payments', { body: { action: 'manual_usage', stage: 'commit', request_id: manualUsageRequestId } });
+        if (commitError || commitData?.error) {
+          console.error('Manual grading usage commit failed:', commitError || commitData?.error);
+          setToast('Your paper was saved, but billing confirmation is pending. Refresh Billing & Payments before grading another paper.');
+        } else manualUsageReserved = false;
+      }
       const result: Result = {
         id: assessmentId, assessmentId, courseId: activeCourse.id, workbookId: activeWorkbook?.id,
         institutionName: activeWorkbook?.institution || '', schemePath: schemePath || undefined, paperPath: paperPath || undefined,
@@ -383,6 +499,10 @@ function App({ user }: { user: User }) {
       setToast('Grading result saved securely to your RedPen cloud workspace.');
       navigate('results');
     } catch (cause) {
+      if (manualUsageReserved && manualUsageRequestId) {
+        await supabase.functions.invoke('paychangu-payments', { body: { action: 'manual_usage', stage: 'release', request_id: manualUsageRequestId } });
+        manualUsageReserved = false;
+      }
       if (uploadedPaths.length) await supabase.storage.from('redpen-assessment-files').remove(uploadedPaths);
       const detail = cause instanceof Error ? cause.message : (cause && typeof cause === 'object' && 'message' in cause ? String((cause as any).message) : JSON.stringify(cause));
       console.error('RedPen assessment save failed:', { stage: saveStage, cause });
@@ -525,7 +645,7 @@ function App({ user }: { user: User }) {
       setYazaMessages(current => [...current, { role: 'assistant', text: cause instanceof Error ? cause.message : 'Yaza could not respond. Please try again.' }]);
     } finally { setYazaBusy(false); }
   };
-  const addBatch = async (files: FileList | null) => {
+  const addBatch = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
     if (!batchScheme && !batchNoScheme) { setToast('Upload a marking scheme or select No marking scheme before adding papers.'); return; }
     const selected = Array.from(files);
@@ -799,13 +919,15 @@ function App({ user }: { user: User }) {
     setBatchFiles(current => current.filter(item => item.id !== id));
   };
   const clearBatch = async () => {
-    if (!batchFiles.length) return;
+    if (batchBusy) { setToast('Wait for batch processing to finish before clearing this page.'); return false; }
+    if (!batchFiles.length) return true;
     const ids = batchFiles.map(file => file.id);
     const paths = batchFiles.map(file => file.storagePath).filter((path): path is string => Boolean(path));
     const { error } = await supabase.from('batch_job_files').delete().in('id', ids);
-    if (error) { setToast(`Could not clear batch: ${error.message}`); return; }
+    if (error) { setToast('Could not clear batch: ' + error.message); return false; }
     if (paths.length) await removeUnreferencedAssessmentFiles(paths);
     setBatchFiles([]);
+    return true;
   };
   const deleteResult = async (id: string) => {
     const row = results.find(item => item.id === id);
@@ -857,7 +979,14 @@ function App({ user }: { user: User }) {
   };
 
   const nav = [{ id:'dashboard' as Screen, label:'Dashboard', icon:LayoutDashboard }, { id:'grade' as Screen, label:'Grade', icon:ClipboardList }, { id:'results' as Screen, label:'Results', icon:FileText }, { id:'history' as Screen, label:'History', icon:Clock3 }, { id:'batch' as Screen, label:'Batch grading', icon:LayersIcon }, { id:'institutions' as Screen, label:'Institutions', icon:Users }, { id:'settings' as Screen, label:'Settings', icon:Settings }];
-  const title = nav.find(n => n.id === screen)?.label || 'Dashboard';
+  const title = screen === 'annotation' ? 'Paper annotation' : (nav.find(n => n.id === screen)?.label || 'Dashboard');
+  const batchResultRows = results.filter(result => batchFiles.some(file => file.storagePath && file.storagePath === result.paperPath));
+  const batchCompletedCount = batchFiles.filter(file => file.status === 'Completed').length;
+  const batchReviewCount = batchFiles.filter(file => file.status === 'Needs review').length;
+  const batchFailedCount = batchFiles.filter(file => file.status === 'Failed').length;
+  const batchProcessedCount = batchCompletedCount + batchReviewCount + batchFailedCount;
+  const batchAverage = batchResultRows.length ? Math.round(batchResultRows.reduce((sum, result) => sum + result.percentage, 0) / batchResultRows.length) : 0;
+  const batchPassRate = batchResultRows.length ? Math.round(batchResultRows.filter(result => result.percentage >= 50).length / batchResultRows.length * 100) : 0;
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -871,33 +1000,157 @@ function App({ user }: { user: User }) {
     <main className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)}><Menu size={19}/></button><div className="crumb"><span>Workspace</span><ChevronRight size={14}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search students, results..."/><kbd>⌘ K</kbd></label><button className="icon-button" onClick={() => setYazaOpen(true)} title="Yaza AI"><Bot size={18}/></button><button className="icon-button" onClick={() => navigate('settings')} title="Settings"><Settings size={18}/></button><button className="icon-button" onClick={() => { void supabase.auth.signOut(); }} title="Sign out"><LogOut size={18}/></button></div></header>
       <div className="page-content">
+        {screen==='annotation' && <section className="annotation-page">
+          <header className="annotation-page-header"><div><span className="eyebrow">PAPER ANNOTATION & MARKING</span><h1>{paper?.name || 'Student paper'}</h1><p>Annotate the script on the left and award marks question by question on the right.</p></div><button className="secondary-button" onClick={finishAnnotation}><ArrowLeft size={15}/> Back to Grade</button></header>
+          {!paper ? <div className="panel">Upload a student paper in the Grade workspace before opening annotation.</div> : <div className="annotation-workspace">
+            <section className="annotation-paper-column"><div className="annotation-column-heading"><strong>Paper annotation</strong><span>Draw, tick, cross, add notes and navigate pages.</span></div><div className="annotation-paper-canvas"><ManualPaperCanvas file={paper} annotations={paperAnnotations} onChange={setPaperAnnotations}/></div></section>
+            <aside className="annotation-marking-column"><div className="annotation-column-heading"><strong>Question-by-question marking</strong><span>Record the marks awarded for each question.</span></div><div className="annotation-question-list">{questions.map((q,i)=><div className="annotation-question-card" key={q.id}><div className="annotation-question-top"><span>{String(i+1).padStart(2,'0')}</span><input aria-label="Question label" value={q.label} onChange={e=>updateQuestion(q.id,{label:e.target.value})}/><button className="icon-button danger-quiet" onClick={()=>setQuestions(current=>current.filter(x=>x.id!==q.id))} title="Remove question"><Trash2 size={14}/></button></div><div className="annotation-question-marks"><label>AWARDED<input type="number" min="0" max={q.max} value={q.score} onChange={e=>updateQuestion(q.id,{score:Number(e.target.value)})}/></label><span>/</span><label>MAXIMUM<input type="number" min="1" value={q.max} onChange={e=>updateQuestion(q.id,{max:Number(e.target.value)})}/></label></div><textarea value={q.feedback} onChange={e=>updateQuestion(q.id,{feedback:e.target.value})} placeholder="Feedback for this question (optional)" rows={2}/></div>)}</div><button className="text-action" onClick={addQuestion}><Plus size={15}/> Add question</button>
+              <div className="annotation-total-card"><span>LIVE TOTAL</span><strong>{earnedMarks} <small>/ {totalMarks}</small></strong><em>{percentage}% · {gradeFor(percentage)}</em></div>
+              <div className="annotation-overall-feedback"><label>OVERALL FEEDBACK<textarea value={overallFeedback} onChange={e=>setOverallFeedback(e.target.value)} placeholder="Write constructive feedback..." rows={4}/></label></div>
+              <button className="primary-button annotation-done-button" onClick={finishAnnotation}>Done — return to Grade</button>
+            </aside>
+          </div>}
+        </section>}
         {screen==='dashboard' && <Dashboard workbooks={workbooks} results={results} activeWorkbook={activeWorkbook} activeCourse={activeCourse} onStart={startGrading} onNewWorkbook={() => setModal('workbook')} onNewCourse={() => setModal('course')} onNavigate={navigate} onSelectWorkbook={id => { setActiveWorkbookId(id); const c=workbooks.find(w=>w.id===id)?.courses[0]; setActiveCourseId(c?.id||''); }}/>}
-        {screen==='grade' && <section className="screen-stack"><PageHeading eyebrow="MARKING WORKSPACE" title="Grade a paper" description="Set up the assessment, review the student's paper and record marks."/><div className="context-strip"><div><BookOpen size={16}/><span>{activeWorkbook?.name || 'No workbook selected'}</span><ChevronDown size={13}/></div><span className="strip-dot"/><span>{activeCourse ? activeCourse.code+' · '+activeCourse.name : 'No course selected'}</span><button onClick={() => setModal(activeWorkbook?'course':'workbook')}>{activeWorkbook?'Add course':'Create workbook'}</button></div>
-          <div className="grade-grid"><div className="grade-main"><div className="panel"><PanelTitle number="01" title="Student information" subtitle="Identify whose paper you are marking."/><div className="form-grid"><Field label="Student name"><input value={student.name} onChange={e=>setStudent(s=>({...s,name:e.target.value}))} placeholder="Enter full name"/></Field><Field label="Student ID / Examination number"><input value={student.id} onChange={e=>setStudent(s=>({...s,id:e.target.value}))} placeholder="e.g. MSCE-2026-001"/></Field><Field label="Class / Form" wide><input value={student.className} onChange={e=>setStudent(s=>({...s,className:e.target.value}))} placeholder="e.g. Form 4"/></Field></div></div>
-          <div className="panel"><PanelTitle number="02" title="Assessment materials" subtitle="Use an official scheme or let AI propose provisional criteria."/><label className="no-scheme-choice"><input type="checkbox" checked={noScheme} onChange={e=>{setNoScheme(e.target.checked);if(e.target.checked)setScheme(null);}}/><span><strong>No marking scheme</strong><small>AI will propose criteria and maximum marks from the questions. Teacher review is mandatory.</small></span></label><div className="upload-grid">{!noScheme && <UploadCard label="Marking scheme" hint="PDF, image or text · up to 25 MB" file={scheme} onFile={setScheme}/>}<UploadCard label="Student answer paper" hint="PDF or image · up to 25 MB" file={paper} onFile={file=>file?onPaper(file):setPaper(null)}/></div></div>
-          <div className="panel"><div className="panel-heading"><PanelTitle number="03" title="Question-by-question marking" subtitle="Enter marks awarded against the marking scheme."/><span className="manual-pill">{mode === "ai" ? <Sparkles size={13}/> : <ShieldCheck size={13}/>} {mode === "ai" ? "AI-assisted draft" : "Manual assessment"}</span></div><div className="notice"><InfoIcon/> {mode === "ai" ? "AI has drafted marks against the uploaded scheme. Review every question and adjust any mark before saving." : "Marks are entered by the marker. RedPen calculates totals and grades; it does not automatically assess the uploaded paper in this mode."}</div><div className="question-list">{questions.map((q,i)=><div className="question-row" key={q.id}><div className="question-index">{String(i+1).padStart(2,'0')}</div><div className="question-fields"><input className="question-label" value={q.label} onChange={e=>updateQuestion(q.id,{label:e.target.value})}/><div className="question-inputs"><label><span>AWARDED</span><input type="number" min="0" max={q.max} value={q.score} onChange={e=>updateQuestion(q.id,{score:Number(e.target.value)})}/></label><span className="out-of">/</span><label><span>MAXIMUM</span><input type="number" min="1" value={q.max} onChange={e=>updateQuestion(q.id,{max:Number(e.target.value)})}/></label></div><input className="feedback-input" value={q.feedback} onChange={e=>updateQuestion(q.id,{feedback:e.target.value})} placeholder="Feedback for this question (optional)"/></div><button className="icon-button danger-quiet" onClick={()=>setQuestions(current=>current.filter(x=>x.id!==q.id))} title="Remove question"><Trash2 size={15}/></button></div>)}</div><button className="text-action" onClick={addQuestion}><Plus size={15}/> Add question</button></div>
-          <div className="panel"><PanelTitle number="04" title="Overall feedback" subtitle="Add a summary comment for the student (optional)."/><textarea className="textarea" rows={3} value={overallFeedback} onChange={e=>setOverallFeedback(e.target.value)} placeholder="Write constructive feedback..."/></div>
-          <div className="grade-footer"><div className="score-preview"><span>LIVE TOTAL</span><strong>{earnedMarks} <small>/ {totalMarks}</small></strong><em>{percentage}% · {gradeFor(percentage)}</em></div><div className="grade-actions">{mode === "ai" && <button className="secondary-button" onClick={() => runAiGrading()} disabled={aiBusy || (!scheme && !noScheme) || !paper}>{aiBusy ? <span className="spin-inline"/> : <Sparkles size={16}/>} {aiBusy ? "Marking…" : "Run AI marking"}</button>}<button className="primary-button" onClick={saveResult}><Save size={16}/> Save grading result</button></div></div>
-          </div><aside className="grade-aside"><div className="panel preview-panel"><div className="aside-title"><span>STUDENT PAPER</span><span className={paper?'status-ready':'status-pending'}>{paper?'UPLOADED':'AWAITING FILE'}</span></div>{paperUrl && paper?.type.startsWith('image/')?<button className="paper-thumbnail-trigger" onClick={()=>setAnnotationOpen(true)} title="Expand paper to annotate"><img className="paper-image" src={paperUrl} alt="Student paper preview"/><span>Click to expand and annotate</span></button>:paperUrl && paper?.type==='application/pdf'?<button className="paper-thumbnail-trigger paper-pdf-trigger" onClick={()=>setAnnotationOpen(true)} title="Expand paper to annotate"><FileText size={30}/><strong>{paper.name}</strong><span>Open paper to view and annotate</span></button>:<div className="paper-empty"><FileText size={34}/><strong>No paper uploaded</strong><span>Upload a PDF or image to preview it here.</span></div>}{paper && <div className="file-meta"><FileText size={14}/><span>{paper.name}</span></div>}</div><div className="panel scheme-summary"><div className="aside-title">MARKING SCHEME</div>{noScheme?<p>AI-generated criteria · teacher approval required.</p>:scheme?<div className="file-meta"><CheckCircle2 size={15}/><span>{scheme.name}</span></div>:<p>No marking scheme uploaded yet.</p>}<div className="divider"/><div className="summary-line"><span>Questions</span><strong>{questions.length}</strong></div><div className="summary-line"><span>Total possible marks</span><strong>{totalMarks}</strong></div></div><div className="ai-note"><Sparkles size={17}/><div><strong>AI-assisted marking</strong><p>{aiGradingMeta ? ("Drafted with " + aiGradingMeta.provider + " · " + aiGradingMeta.model + ". Check all marks before saving.") : "Upload a scheme and answer paper, choose AI mode, then run AI marking. Review the draft before saving."}</p></div></div></aside></div></section>}
+        {screen==='grade' && <section className="screen-stack"><div className="context-strip"><div><BookOpen size={16}/><span>{activeWorkbook?.name || 'No workbook selected'}</span><ChevronDown size={13}/></div><span className="strip-dot"/><span>{activeCourse ? activeCourse.code+' · '+activeCourse.name : 'No course selected'}</span><div className="grade-context-actions"><button onClick={() => setModal(activeWorkbook?'course':'workbook')}>{activeWorkbook?'Add course':'Create workbook'}</button><button type="button" className="clear-page-button" onClick={clearGradePage}>Clear</button></div></div>
+          <div className="grade-grid"><div className="grade-main"><div className="panel"><PanelTitle number="01" title="Student information" subtitle="Identify whose paper you are marking."/><div className="form-grid grade-student-grid"><Field label="Student name"><input value={student.name} onChange={e=>setStudent(s=>({...s,name:e.target.value}))} placeholder="Enter full name"/></Field><Field label="Student ID / Examination number"><input value={student.id} onChange={e=>setStudent(s=>({...s,id:e.target.value}))} placeholder="e.g. MSCE-2026-001"/></Field><Field label="Class / Form"><input value={student.className} onChange={e=>setStudent(s=>({...s,className:e.target.value}))} placeholder="e.g. Form 4"/></Field><Field label="Assessment"><input value={assessmentName} onChange={e=>setAssessmentName(e.target.value)} placeholder="e.g. End of term examination"/></Field><Field label="Date of sitting"><input type="date" value={dateOfSitting} onChange={e=>setDateOfSitting(e.target.value)}/></Field><Field label="Additional information"><input value={additionalInfo} onChange={e=>setAdditionalInfo(e.target.value)} placeholder="Optional details"/></Field></div></div>
+          <div className="panel quick-results-panel"><PanelTitle number="03" title="Quick results" subtitle="Live performance summary based on the marks recorded in annotation."/><div className="quick-results-grid"><div className="quick-result-stat total-stat"><span>TOTAL SCORE</span><strong>{earnedMarks}<small> / {totalMarks}</small></strong></div><div className="quick-result-stat percentage-stat"><span>PERCENTAGE</span><div className="percentage-content"><div className="percentage-donut" style={{background: totalMarks ? 'conic-gradient(#2563eb '+Math.max(0,Math.min(100,percentage))+'%, #263244 0)' : 'conic-gradient(#263244 100%, #263244 0)'}}><div><strong>{percentage}%</strong><small>score</small></div></div><div className="percentage-legend"><span><i/> Achieved</span><span><i/> Remaining</span></div></div></div><div className="quick-result-stat"><span>GRADE</span><strong className="quick-grade-value">{totalMarks ? gradeFor(percentage) : '—'}</strong></div><div className="quick-result-stat"><span>QUESTIONS MARKED</span><strong>{questions.filter(q=>q.score>0||Boolean(q.feedback.trim())).length}<small> / {questions.length}</small></strong></div></div><div className="question-performance"><div className="question-performance-head"><strong>Question performance</strong><span>Marks awarded against maximum marks</span></div>{questions.length ? <div className="question-bars">{questions.map((q,i)=>{const max=Math.max(0,Number(q.max)||0);const score=Math.max(0,Math.min(max,Number(q.score)||0));const height=max?score/max*100:0;return <div className="question-bar-item" key={q.id}><strong>{score}<small>/{max}</small></strong><div className="question-bar-track"><div className="question-bar-fill" style={{height:height+'%'}}/></div><span title={q.label}>Q{i+1}</span></div>;})}</div> : <div className="quick-results-empty">Question marks will appear here once they are added in Paper Annotation.</div>}</div><p className="quick-results-hint">To enter or adjust question marks, open the paper annotation workspace from the student paper preview.</p></div>
+
+          </div><aside className="grade-aside"><div className="panel grade-materials-panel"><PanelTitle number="02" title="Assessment materials" subtitle="Manage the files used for this assessment."/><div className="batch-scheme-choice grade-scheme-choice" role="group" aria-label="Marking scheme option"><button type="button" className={!noScheme?'active':''} onClick={()=>setNoScheme(false)}><FileText size={14}/> With scheme</button><button type="button" className={noScheme?'active':''} onClick={()=>{setNoScheme(true);setScheme(null);}}><Sparkles size={14}/> No scheme</button></div><div className="grade-material-upload">{!noScheme && <UploadCard label="Marking scheme" hint="PDF, image or text · up to 25 MB" file={scheme} onFile={setScheme} onChoose={()=>setPaperUploadTarget('grade-scheme')}/> }{paper ? <div className="grade-paper-uploaded"><div><FileText size={19}/><span><strong>{paper.name}</strong><small>{(paper.size/1024/1024).toFixed(2)} MB · Uploaded</small></span></div><button type="button" className="grade-paper-open" onClick={openAnnotation}>Open PAPER ANNOTATION & MARKING <ChevronRight size={14}/></button><button type="button" className="grade-paper-remove" onClick={()=>{setPaper(null);setPaperUrl('');setPaperAnnotations({});}} aria-label="Remove student paper"><X size={14}/></button></div> : <UploadCard label="Student answer paper" hint="PDF or image · up to 25 MB" file={paper} onFile={file=>file?onPaper(file):setPaper(null)} onChoose={()=>setPaperUploadTarget('grade')}/>}</div><div className="grade-side-actions">{mode === "ai" && <button className="secondary-button" onClick={() => runAiGrading()} disabled={aiBusy || (!scheme && !noScheme) || !paper}>{aiBusy ? <span className="spin-inline"/> : <Sparkles size={16}/>} {aiBusy ? "Running AI marking…" : "Run AI marking"}</button>}<button className="primary-button" onClick={saveResult}><Save size={16}/> Save grading result</button></div></div><div className="panel grade-feedback-panel"><div className="grade-feedback-heading"><PanelTitle number="04" title="Overall feedback" subtitle="Summarise the student’s performance and give helpful next steps."/></div><textarea className="textarea" rows={4} value={overallFeedback} onChange={e=>setOverallFeedback(e.target.value)} placeholder="Write constructive feedback for the student..."/></div></aside></div></section>}
         {screen==='results' && <section className="screen-stack"><div className="page-heading results-page-heading"><div className="results-heading-copy"><span className="eyebrow">ASSESSMENT OUTPUT</span><h1>Results</h1><p>Filter saved assessments and export the records shown.</p></div><div className="results-heading-controls"><label className="results-inline-filter"><span>COURSE</span><select aria-label="Filter by course" value={resultCourseFilter} onChange={e=>setResultCourseFilter(e.target.value)}><option value="">All courses</option>{resultCourses.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="results-inline-filter"><span>INSTITUTION</span><select aria-label="Filter by institution" value={resultInstitutionFilter} onChange={e=>setResultInstitutionFilter(e.target.value)}><option value="">All institutions</option>{resultInstitutions.map(name=><option key={name} value={name}>{name}</option>)}</select></label><label className="results-inline-filter"><span>WORKBOOK</span><select aria-label="Filter by workbook" value={resultWorkbookFilter} onChange={e=>setResultWorkbookFilter(e.target.value)}><option value="">All workbooks</option>{resultWorkbooks.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><div className="results-inline-actions"><button className="text-action" onClick={()=>{setResultCourseFilter('');setResultInstitutionFilter('');setResultWorkbookFilter('');setSearch('');}}>Clear</button><button className="secondary-button" onClick={() => void exportResultsExcel(filteredResults.map(r => ({student:r.student.name,studentId:r.student.id,course:r.courseName,institution:r.institutionName || '',workbook:r.workbookName,date:formatDate(r.date),score:r.total,maximum:r.maximum,percentage:r.percentage,grade:r.grade,feedback:r.feedback})))} disabled={!filteredResults.length}><FileText size={15}/> Excel</button><button className="secondary-button" onClick={() => exportResultsPdf(filteredResults.map(r => ({student:r.student.name,studentId:r.student.id,course:r.courseName,institution:r.institutionName || '',workbook:r.workbookName,date:formatDate(r.date),score:r.total,maximum:r.maximum,percentage:r.percentage,grade:r.grade,feedback:r.feedback})))} disabled={!filteredResults.length}><Printer size={15}/> PDF</button></div></div><div className="heading-mark"><GraduationCap size={25}/></div></div><div className="results-selection-count">{filteredResults.length} of {results.length} results shown</div><div className="metric-grid compact"><Metric icon={Users} label="Students assessed" value={filteredResults.length}/><Metric icon={BarChart3} label="Average score" value={filteredResults.length?Math.round(filteredResults.reduce((s,r)=>s+r.percentage,0)/filteredResults.length)+'%':'—'}/><Metric icon={Award} label="Pass rate" value={filteredResults.length?Math.round(filteredResults.filter(r=>r.percentage>=50).length/filteredResults.length*100)+'%':'—'}/></div><ResultsTable rows={filteredResults} onDelete={deleteResult} onPreview={openSavedDocumentPreview} previewBusyId={batchPreviewBusyId} onReview={openResultForReview} reviewBusyId={batchReviewBusyId}/></section>}
         {screen==='history' && <section className="screen-stack"><PageHeading eyebrow="YOUR WORK" title="Grading history" description="Find previous assessments and continue reviewing their records."/><ResultsTable rows={filteredResults} onDelete={deleteResult} onPreview={openSavedDocumentPreview} previewBusyId={batchPreviewBusyId} onReview={openResultForReview} reviewBusyId={batchReviewBusyId} history/></section>}
-        {screen==='batch' && <section className="screen-stack"><PageHeading eyebrow="MULTIPLE PAPERS" title="Batch grading" description="Prepare a group of student papers for assessment."/><div className="panel batch-panel"><div className="batch-scheme"><label className="no-scheme-choice"><input type="checkbox" checked={batchNoScheme} onChange={e=>{setBatchNoScheme(e.target.checked);if(e.target.checked)setBatchScheme(null);}}/><span><strong>No marking scheme</strong><small>AI will propose provisional criteria for each paper. All results require teacher review.</small></span></label>{!batchNoScheme && <><Field label="Marking scheme for this batch"><input type="file" accept=".pdf,image/*,.txt" onChange={e => setBatchScheme(e.target.files?.[0] || null)}/></Field><span>{batchScheme ? ("Selected: " + batchScheme.name) : "One marking scheme is applied to every paper in each upload batch."}</span></>}</div><label className="batch-drop"><input type="file" multiple accept=".pdf,image/*" onChange={e=>addBatch(e.target.files)}/><div className="upload-circle"><Upload size={22}/></div><strong>Drop student papers here</strong><span>or browse files · PDF and images · 25 MB per file</span></label>{batchFiles.length>0?<><div className="batch-head"><strong>{batchFiles.length} files added</strong><button className="text-action danger-text" onClick={clearBatch}>Remove all</button></div>{batchFiles.map(f=><div className="batch-file" key={f.id}><FileText size={17}/><span>{f.name}<small>{(f.size/1024/1024).toFixed(2)} MB</small></span><em>{f.status}</em><button className="batch-preview-button" onClick={()=>void openBatchPreview(f)} disabled={!f.storagePath || batchPreviewBusyId===f.id} title="Preview original paper">{batchPreviewBusyId===f.id?<span className="spin-inline"/>:<Eye size={14}/>}<span>{batchPreviewBusyId===f.id?'Loading':'Preview'}</span></button>{(f.status==='Completed'||f.status==='Needs review') && <button className="batch-review-button" onClick={()=>void openBatchReview(f)} disabled={batchReviewBusyId===f.id} title="Open assessment in Grade workspace">{batchReviewBusyId===f.id?<span className="spin-inline"/>:<ClipboardList size={14}/>}<span>{batchReviewBusyId===f.id?'Opening':'Open for Review'}</span></button>}<button className="icon-button" onClick={()=>deleteBatchFile(f.id)} title="Remove paper"><X size={15}/></button></div>)}<div className="notice"><InfoIcon/> Papers are processed one at a time. AI-extracted student details and marks are saved to your workspace; uncertain papers are flagged for review.</div><button className="primary-button batch-process" onClick={processBatch} disabled={batchBusy || !batchFiles.some(f => f.status === "Ready" || f.status === "Failed")}>{batchBusy ? <span className="spin-inline"/> : <Sparkles size={16}/>} {batchBusy ? "Processing papers…" : "Process batch with AI"}</button></>:<div className="empty-inline">No papers added yet. Choose several files to prepare a batch.</div>}</div></section>}
+        {screen==='batch' && <section className="screen-stack batch-screen">
+          <PageHeading eyebrow="MULTIPLE PAPERS" title="Batch grading" description="Mark a full set of student papers together, then review each paper in the same detailed workspace." action={<button type="button" className="clear-page-button batch-title-clear" onClick={async () => { if (!window.confirm('Clear this batch page? Uploaded papers and the selected marking scheme will be removed from this batch. Saved results will remain in Results.')) return; const cleared = await clearBatch(); if (!cleared) return; setBatchScheme(null); setBatchNoScheme(false); setBatchPreview(null); setToast('Batch page cleared. Saved results were not changed.'); }}>Clear</button>}/>
+          <div className="batch-analytics-panel">
+            <div className="batch-analytics-heading"><div><span className="eyebrow">BATCH OVERVIEW</span><h2>Marking progress</h2><p>A live breakdown of papers in this batch.</p></div><div className="batch-heading-actions"><span className="batch-total-pill">{batchFiles.length} {batchFiles.length===1?'paper':'papers'}</span></div></div>
+            <div className="batch-analytics-content">
+              <div className="batch-donut-wrap">
+                <div className="batch-donut" style={{background:batchFiles.length ? 'conic-gradient(#2563eb 0% '+(batchCompletedCount/batchFiles.length*100)+'%, #e6a23c '+(batchCompletedCount/batchFiles.length*100)+'% '+((batchCompletedCount+batchReviewCount)/batchFiles.length*100)+'%, #df6972 '+((batchCompletedCount+batchReviewCount)/batchFiles.length*100)+'% '+(batchProcessedCount/batchFiles.length*100)+'%, #344255 '+(batchProcessedCount/batchFiles.length*100)+'% 100%)' : 'conic-gradient(#344255 0% 100%)'}}><div><strong>{batchFiles.length ? Math.round(batchProcessedCount/batchFiles.length*100) : 0}%</strong><small>processed</small></div></div>
+                <div className="batch-donut-legend"><span><i className="done-dot"/>Completed <b>{batchCompletedCount}</b></span><span><i className="review-dot"/>Flagged <b>{batchReviewCount}</b></span><span><i className="failed-dot"/>Failed <b>{batchFailedCount}</b></span><span><i className="pending-dot"/>Remaining <b>{Math.max(0,batchFiles.length-batchProcessedCount)}</b></span></div>
+              </div>
+              <div className="batch-analytics-stats">
+                <div className="batch-analytics-stat"><span>PAPERS IN BATCH</span><strong>{batchFiles.length}</strong><small>Uploaded student scripts</small></div>
+                <div className="batch-analytics-stat"><span>PROCESSED</span><strong>{batchProcessedCount}<small> / {batchFiles.length}</small></strong><div className="batch-mini-track"><i style={{width:(batchFiles.length?batchProcessedCount/batchFiles.length*100:0)+'%'}}/></div></div>
+                <div className="batch-analytics-stat"><span>COMPLETED</span><strong>{batchCompletedCount}</strong><small>Saved and ready in Results</small></div>
+                <div className="batch-analytics-stat"><span>NEEDS REVIEW</span><strong>{batchReviewCount+batchFailedCount}</strong><small>{batchReviewCount} flagged · {batchFailedCount} failed</small></div>
+              </div>
+            </div>
+          </div>
+          <div className="panel batch-panel batch-setup-panel">
+            <div className="batch-setup-heading">
+              <div className="batch-setup-title"><span className="eyebrow">STEP 01 · ASSESSMENT SETUP</span><h2>Set up your batch</h2><p>Choose the marking scheme and add student papers. Each PDF can contain multiple pages.</p></div>
+              <div className="batch-scheme-choice" role="group" aria-label="Marking scheme option">
+                <button type="button" className={!batchNoScheme?'active':''} onClick={()=>{setBatchNoScheme(false);}}><FileText size={14}/> With scheme</button>
+                <button type="button" className={batchNoScheme?'active':''} onClick={()=>{setBatchNoScheme(true);setBatchScheme(null);}}><Sparkles size={14}/> No scheme</button>
+              </div>
+              <span className="batch-step-icon"><Layers size={19}/></span>
+            </div>
+            {batchNoScheme && <div className="batch-no-scheme-note"><InfoIcon/> AI will suggest provisional criteria. Every paper will be flagged for teacher review.</div>}
+            <div className={'batch-upload-grid'+(batchNoScheme?' no-scheme':'')}>
+              {!batchNoScheme && <button type="button" className="batch-drop batch-drop-modern batch-scheme-drop" onClick={()=>setPaperUploadTarget('batch-scheme')}>
+                <div className="upload-circle"><FileText size={22}/></div><strong>{batchScheme ? batchScheme.name : 'Add marking scheme'}</strong>
+                <span>{batchScheme ? 'Marking scheme selected · Click to replace' : 'Click to upload the scheme for every paper'}</span><small>PDF, image or text file · 25 MB maximum</small>
+              </button>}
+              <button type="button" className="batch-drop batch-drop-modern batch-paper-drop" onClick={()=>setPaperUploadTarget('batch')}>
+                <div className="upload-circle"><Upload size={22}/></div><strong>Add student answer papers</strong>
+                <span>Click to add multiple PDFs or page images</span><small>Multi-page PDFs are accepted · 25 MB per file</small>
+              </button>
+            </div>
+          </div>
+          {batchFiles.length > 0 && <div className="panel batch-queue-panel">
+            <div className="batch-section-heading"><div><span className="eyebrow">STEP 02 · PAPER QUEUE</span><h2>Uploaded papers <span className="batch-count">{batchFiles.length}</span></h2><p>Preview the original script or open a completed result for detailed marking review.</p></div><button className="text-action danger-text" onClick={clearBatch}>Remove all</button></div>
+            <div className="batch-progress-track"><div style={{width:(batchFiles.length ? batchProcessedCount / batchFiles.length * 100 : 0)+'%'}}/></div>
+            <div className="batch-progress-label"><span>{batchBusy ? 'AI marking in progress' : batchProcessedCount ? 'Batch progress' : 'Ready to process'}</span><strong>{batchProcessedCount} / {batchFiles.length}</strong></div>
+            <div className="batch-file-list">{batchFiles.map((f,index)=><div className="batch-file batch-file-modern" key={f.id}>
+              <div className="batch-file-index">{String(index+1).padStart(2,'0')}</div><div className="batch-file-icon"><FileText size={18}/></div>
+              <span className="batch-file-name">{f.name}<small>{(f.size/1024/1024).toFixed(2)} MB · PDF or image script</small></span>
+              <em className={'batch-status '+f.status.toLowerCase().replace(' ','-')}>{f.status}</em>
+              <div className="batch-file-actions">
+                <button className="batch-preview-button" onClick={()=>void openBatchPreview(f)} disabled={!f.storagePath || batchPreviewBusyId===f.id} title="Preview original paper">{batchPreviewBusyId===f.id?<span className="spin-inline"/>:<Eye size={14}/>}<span>{batchPreviewBusyId===f.id?'Loading':'Preview'}</span></button>
+                {(f.status==='Completed'||f.status==='Needs review') && <button className="batch-review-button" onClick={()=>void openBatchReview(f)} disabled={batchReviewBusyId===f.id} title="Open assessment in Grade workspace">{batchReviewBusyId===f.id?<span className="spin-inline"/>:<ClipboardList size={14}/>}<span>{batchReviewBusyId===f.id?'Opening':'Open for Review'}</span></button>}
+                {f.status!=='Processing' && <button className="icon-button" onClick={()=>deleteBatchFile(f.id)} title="Remove paper"><X size={15}/></button>}
+              </div>
+            </div>)}</div>
+            <div className="batch-process-footer"><div><strong>{batchFiles.some(f=>f.status==='Ready'||f.status==='Failed') ? 'Ready when you are' : 'Batch processing summary'}</strong><span>{batchFiles.some(f=>f.status==='Ready'||f.status==='Failed') ? 'Papers are marked one at a time and saved to Results.' : 'You can open each completed or flagged paper for review.'}</span></div><button className="primary-button batch-process" onClick={processBatch} disabled={batchBusy || !batchFiles.some(f => f.status === "Ready" || f.status === "Failed")}>{batchBusy ? <span className="spin-inline"/> : <Sparkles size={16}/>} {batchBusy ? "Processing papers…" : "Process batch with AI"}</button></div>
+          </div>}
+          {batchResultRows.length > 0 && <div className="panel batch-results-panel">
+            <div className="batch-section-heading"><div><span className="eyebrow">STEP 03 · BATCH PERFORMANCE</span><h2>Quick results</h2><p>Live summary of the papers processed in this batch.</p></div><span className="batch-results-tag">{batchResultRows.length} results</span></div>
+            <div className="batch-results-metrics">
+              <div><span>AVERAGE SCORE</span><strong>{batchAverage}%</strong></div><div><span>PASS RATE</span><strong>{batchPassRate}%</strong></div><div><span>STUDENTS GRADED</span><strong>{batchResultRows.length}</strong></div><div><span>REQUIRES REVIEW</span><strong>{batchReviewCount + batchFailedCount}</strong></div>
+            </div>
+            <div className="batch-result-list">{batchResultRows.map(result=><div className="batch-result-row" key={result.id}>
+              <div className="batch-result-avatar">{result.student.name.split(' ').map(part=>part[0]).slice(0,2).join('').toUpperCase()}</div>
+              <div className="batch-result-student"><strong>{result.student.name}</strong><small>{result.student.id || 'No student ID'} · {result.courseName}</small></div>
+              <div className="batch-result-score"><strong>{result.total}<small> / {result.maximum}</small></strong><span>{result.percentage}%</span></div>
+              <div className="batch-result-grade">{result.grade}</div>
+              <button className="batch-review-button" onClick={()=>void openResultForReview(result)} disabled={batchReviewBusyId===result.assessmentId}>{batchReviewBusyId===result.assessmentId?<span className="spin-inline"/>:<ClipboardList size={14}/>}<span>Open for Review</span></button>
+            </div>)}</div>
+          </div>}
+          {batchFiles.length===0 && <div className="batch-empty-guidance"><div className="upload-circle"><Layers size={21}/></div><strong>Your batch workspace is ready</strong><p>Start by selecting a marking scheme, then add one or more student scripts. Multi-page PDFs are handled as a single paper.</p></div>}
+        </section>}
         {screen==='institutions' && <section className="screen-stack"><PageHeading eyebrow="TEAM WORKSPACES" title="Institutions" description="Create a shared institution workspace and give registered teachers access to its workbooks and results."/><div className="institution-grid"><div className="panel"><PanelTitle number="01" title="Create an institution" subtitle="The creator becomes the institution owner."/><div className="institution-create"><Field label="Institution name"><input value={institutionName} onChange={e=>setInstitutionName(e.target.value)} placeholder="e.g. Lilongwe Secondary School"/></Field><button className="primary-button" onClick={createInstitution} disabled={institutionBusy}><Plus size={15}/> Create institution</button></div><div className="divider"/><Field label="Select institution"><select value={activeInstitutionId} onChange={e=>setActiveInstitutionId(e.target.value)}><option value="">Choose an institution</option>{institutions.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><p className="institution-hint">When you create a workbook, the selected institution is attached to it so its teachers can collaborate.</p></div><div className="panel"><PanelTitle number="02" title="Teacher access" subtitle="Add teachers who already have RedPen accounts."/><form className="institution-create" onSubmit={e=>{e.preventDefault();void addInstitutionMember();}}><Field label="Teacher email address"><input type="email" value={memberEmail} onChange={e=>setMemberEmail(e.target.value)} placeholder="teacher@school.edu"/></Field><button className="primary-button" type="submit" disabled={institutionBusy || !activeInstitutionId}><Users size={15}/> Add teacher</button></form><p className="institution-hint">Teachers must register for RedPen first. Only the institution owner or an administrator can manage membership.</p><div className="member-list">{members.map(member=><div className="member-row" key={member.id}><div className="member-avatar">{String(member.name || member.email || 'T').slice(0,1).toUpperCase()}</div><div><strong>{member.name || member.email || 'RedPen teacher'}</strong><small>{member.email} · {member.member_role}</small></div>{member.member_role!=='owner' && <button className="icon-button danger-quiet" onClick={()=>void removeInstitutionMember(member.id)} disabled={institutionBusy} title="Remove access"><Trash2 size={15}/></button>}</div>)}{activeInstitutionId && !members.length && <div className="empty-inline">No member list is available. You need to own this institution or be an administrator to manage its teachers.</div>}{!activeInstitutionId && <div className="empty-inline">Create or select an institution to manage its teachers.</div>}</div></div></div></section>}
-        {screen==='settings' && <section className="screen-stack"><PageHeading eyebrow="PREFERENCES" title="Settings" description="Manage your secure RedPen cloud workspace."/><div className="settings-grid"><div className="panel"><PanelTitle number="01" title="Workspace storage" subtitle="Your records are synchronised to your private RedPen cloud workspace."/><div className="settings-row"><div><strong>Supabase cloud workspace</strong><p>Workbooks, courses and grading results are backed up to your private RedPen database.</p></div><span className="connection-pill"><span/> Active</span></div><div className="settings-row"><div><strong>Export your data</strong><p>Download a backup of your workbooks and grading records.</p></div><button className="secondary-button" onClick={()=>{const blob=new Blob([JSON.stringify({workbooks,results},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='redpen-backup.json';a.click();URL.revokeObjectURL(a.href);}}>Export backup</button></div></div><div className="panel"><PanelTitle number="02" title="Integrations" subtitle="Core RedPen cloud services are connected."/><div className="integration-row"><div className="integration-icon"><Sparkles size={17}/></div><div><strong>AI grading provider</strong><p>Secure Edge Function deployed. Add AI_API_KEY, AI_PROVIDER and AI_MODEL in Supabase Edge Function Secrets to activate marking.</p></div><span className="status-pending">AWAITING SECRET</span></div><div className="integration-row"><div className="integration-icon"><Archive size={17}/></div><div><strong>Supabase authentication & storage</strong><p>Sign-in, cloud sync and private assessment-file storage are active.</p></div><span className="connection-pill"><span/> CONNECTED</span></div></div></div></section>}
+        {screen==='settings' && <section className="screen-stack settings-screen">
+          <PageHeading eyebrow="WORKSPACE CONTROL" title="Settings" description="Personalise how RedPen works and manage your workspace preferences."/>
+          <div className="settings-layout">
+            <aside className="settings-nav"><span className="settings-nav-label">PREFERENCES</span>
+              {([{id:'general',label:'General',icon:Settings},{id:'marking',label:'Marking workspace',icon:ClipboardList},{id:'ai',label:'AI preferences',icon:Sparkles},{id:'personalization',label:'Personalization',icon:Eye},{id:'data',label:'Data & storage',icon:Archive},{id:'account',label:'Account',icon:ShieldCheck},{id:'billing',label:'Billing & payments',icon:Wallet}] as const).map(item=><button key={item.id} className={settingsSection===item.id?'settings-nav-item active':'settings-nav-item'} onClick={()=>setSettingsSection(item.id)}><item.icon size={16}/>{item.label}<ChevronRight size={14}/></button>)}
+            </aside><div className="settings-content">
+              {settingsSection==='general' && <div className="panel settings-panel"><PanelTitle number="01" title="General preferences" subtitle="Set your default RedPen workspace behaviour."/>
+                <div className="settings-control"><div><strong>Default marking mode</strong><p>Choose how new grading sessions start.</p></div><select value={appPreferences.defaultMode} onChange={e=>updatePreference('defaultMode',e.target.value)}><option value="manual">Manual marking</option><option value="ai">AI-assisted marking</option></select></div>
+                <div className="settings-control"><div><strong>Language</strong><p>Interface language.</p></div><select value={appPreferences.language} onChange={e=>updatePreference('language',e.target.value)}><option>English</option></select></div>
+                <div className="settings-control"><div><strong>Automatic cloud sync</strong><p>Keep workspace records synchronised with your private cloud workspace.</p></div><button className={appPreferences.autosave?'toggle-switch on':'toggle-switch'} onClick={()=>updatePreference('autosave',!appPreferences.autosave)}><span/></button></div></div>}
+              {settingsSection==='marking' && <div className="panel settings-panel"><PanelTitle number="02" title="Marking workspace" subtitle="Control how marking information is displayed."/>
+                <div className="settings-control"><div><strong>Default marking mode</strong><p>Choose the starting mode for a new assessment.</p></div><select value={appPreferences.defaultMode} onChange={e=>updatePreference('defaultMode',e.target.value)}><option value="manual">Manual</option><option value="ai">AI-assisted</option></select></div>
+                <div className="settings-control"><div><strong>Show marking feedback</strong><p>Keep question-level and overall feedback visible during review.</p></div><button className={appPreferences.feedback?'toggle-switch on':'toggle-switch'} onClick={()=>updatePreference('feedback',!appPreferences.feedback)}><span/></button></div>
+                <div className="settings-control"><div><strong>Compact result tables</strong><p>Use denser rows for large classes and batches.</p></div><button className={appPreferences.compactTables?'toggle-switch on':'toggle-switch'} onClick={()=>updatePreference('compactTables',!appPreferences.compactTables)}><span/></button></div></div>}
+              {settingsSection==='ai' && <div className="panel settings-panel"><PanelTitle number="03" title="AI preferences" subtitle="Review AI marking behaviour and configuration."/><div className="integration-row"><div className="integration-icon"><Sparkles size={17}/></div><div><strong>AI grading service</strong><p>AI grading runs through the secured RedPen server function. Provider credentials are managed by the workspace administrator.</p></div><span className="status-pending">ADMIN CONFIGURED</span></div><div className="settings-note"><strong>Teacher review</strong><p>AI-generated marks and provisional criteria require teacher review before results are finalised.</p></div><div className="settings-control"><div><strong>Default to AI-assisted marking</strong><p>Start new grading sessions with AI selected.</p></div><button className={appPreferences.defaultMode==='ai'?'toggle-switch on':'toggle-switch'} onClick={()=>updatePreference('defaultMode',appPreferences.defaultMode==='ai'?'manual':'ai')}><span/></button></div></div>}
+              {settingsSection==='personalization' && <div className="panel settings-panel"><PanelTitle number="04" title="Personalization" subtitle="Adjust the way information is presented."/><div className="settings-control"><div><strong>Interface density</strong><p>Choose standard or compact data layouts.</p></div><select value={appPreferences.compactTables?'compact':'comfortable'} onChange={e=>updatePreference('compactTables',e.target.value==='compact')}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div><div className="settings-note"><strong>Appearance</strong><p>RedPen currently uses its standard dark workspace appearance. Additional themes are not enabled yet.</p></div></div>}
+              {settingsSection==='data' && <div className="panel settings-panel"><PanelTitle number="05" title="Data & storage" subtitle="Manage your cloud workspace records."/><div className="settings-control"><div><strong>Cloud workspace</strong><p>Workbooks, courses and grading results are stored in your private RedPen workspace.</p></div><span className="connection-pill"><span/> Connected</span></div><div className="settings-control"><div><strong>Export workspace backup</strong><p>Download workbooks, results and preferences as a JSON file.</p></div><button className="secondary-button" onClick={()=>{const blob=new Blob([JSON.stringify({workbooks,results,preferences:appPreferences},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='redpen-workspace-backup.json';a.click();URL.revokeObjectURL(url);}}>Export backup</button></div><div className="settings-note"><strong>Uploaded assessment files</strong><p>Original uploaded files are stored separately and are not included in this JSON backup.</p></div></div>}
+              {settingsSection==='billing' && <div className="panel settings-panel"><PanelTitle number="07" title="Billing & payments" subtitle="Choose a subscription or use your RedPen wallet. Successful AI grading is metered automatically."/>
+                <div className="settings-note"><strong>Current plan</strong><p>{billingSubscription ? billingSubscription.billing_products?.name + ' · active until ' + formatDate(billingSubscription.ends_at) : 'No active subscription. Your wallet will be used for grading.'}</p></div>
+                <div className="billing-plan-grid">
+                  <div className="billing-plan"><span className="eyebrow">MONTHLY · 20 PAPERS / DAY</span><strong>MWK 15,000</strong><p>Up to 20 successfully graded papers each day. Daily allowance resets at midnight Malawi time.</p><button className="primary-button" disabled={billingBusy} onClick={()=>void startPayment('monthly_subscription')}>{billingBusy?'Starting…':'Choose monthly'}</button></div>
+                  <div className="billing-plan"><span className="eyebrow">YEARLY · 30 PAPERS / DAY</span><strong>MWK 140,000</strong><p>Up to 30 successfully graded papers each day for one year. Best value for regular marking.</p><button className="primary-button" disabled={billingBusy} onClick={()=>void startPayment('annual_subscription')}>{billingBusy?'Starting…':'Choose yearly'}</button></div>
+                </div>
+                <div className="billing-wallet-card">
+                  <div><span className="eyebrow">REDPEN WALLET</span><strong>MWK {Number(billingUsage?.wallet_balance||0).toLocaleString()}</strong><p>Deposit any amount from MWK 50. Each successfully graded paper costs MWK 50 when wallet billing applies.</p></div>
+                  <div className="billing-wallet-deposit"><label htmlFor="wallet-deposit-amount">Deposit amount (MWK)</label><input id="wallet-deposit-amount" type="number" min="50" step="1" value={walletDepositAmount} onChange={e=>setWalletDepositAmount(e.target.value)} /><button className="primary-button" disabled={billingBusy} onClick={()=>void startWalletDeposit()}>{billingBusy?'Starting…':'Deposit to wallet'}</button></div>
+                </div>
+                {billingUsage && <div className="billing-usage-card"><strong>Today’s grading allowance</strong><div className="billing-usage-stats"><span>{billingUsage.mode==='wallet'?'Wallet billing':billingUsage.mode==='yearly'?'Yearly subscription':'Monthly subscription'}</span><b>{billingUsage.mode==='wallet'?'MWK '+Number(billingUsage.wallet_balance||0).toLocaleString()+' available':billingUsage.used_today+' of '+billingUsage.daily_limit+' papers used'}</b></div>{billingUsage.daily_limit>0&&<div className="billing-usage-track"><i style={{width:(Math.min(100,(Number(billingUsage.used_today||0)/Number(billingUsage.daily_limit||1))*100))+'%'}}/></div>}<p>{billingUsage.mode==='wallet'?'Wallet is charged only after a paper is graded successfully.':billingUsage.remaining_today+' subscription papers remain today. When the daily limit is reached, RedPen can use your wallet balance.'}</p></div>}
+                <div className="settings-actions"><button className="text-action" onClick={()=>void refreshBilling()}>Refresh billing status</button></div>
+                <div className="settings-note"><strong>Payment status</strong><p>{billingStatus}</p>{new URLSearchParams(window.location.search).has('payment')&&<p>Payment return received. Refresh billing status after PayChangu confirms the transaction.</p>}</div>
+                <div className="billing-history"><strong>Recent wallet activity</strong>{walletTransactions.length?walletTransactions.map(tx=><div className="billing-history-row" key={tx.id}><span>{tx.description||tx.transaction_type}<small>{formatDate(tx.created_at)}</small></span><span>{Number(tx.amount_mwk)>0?'+':''}MWK {Number(tx.amount_mwk).toLocaleString()}</span></div>):<p>No wallet activity yet.</p>}</div>
+                <div className="billing-history"><strong>Recent payments</strong>{billingTransactions.length?billingTransactions.map(tx=><div className="billing-history-row" key={tx.id}><span>{tx.billing_products?.name||'RedPen payment'}<small>{formatDate(tx.created_at)}</small></span><span>MWK {Number(tx.amount_mwk).toLocaleString()} · {tx.status}</span></div>):<p>No payments have been recorded yet.</p>}</div>
+              </div>}
+              {settingsSection==='account' && <div className="panel settings-panel"><PanelTitle number="06" title="Account" subtitle="Your RedPen sign-in and session."/><div className="account-identity"><div className="account-avatar">{(user.email||'RP').slice(0,2).toUpperCase()}</div><div><strong>{user.email||'RedPen account'}</strong><p>Signed in to RedPen cloud workspace</p></div><span className="connection-pill"><span/> Active</span></div><div className="settings-control"><div><strong>Sign out</strong><p>End this session on the current device.</p></div><button className="secondary-button" onClick={()=>{void supabase.auth.signOut();}}>Sign out</button></div><div className="settings-note"><strong>Account management</strong><p>Password management and account deletion are not yet available as self-service controls here.</p></div></div>}
+              <div className="settings-save-row"><span><CheckCircle2 size={15}/> Preferences save automatically on this device.</span><button className="text-action" onClick={()=>setAppPreferences({defaultMode:'manual',feedback:true,compactTables:false,language:'English',autosave:true})}>Reset preferences</button></div>
+            </div></div></section>}
       </div>
     </main>
     {yazaOpen && <div className="yaza-panel"><div className="yaza-head"><div className="yaza-brand"><div><Bot size={18}/></div><span><strong>Yaza AI</strong><small>RedPen guide</small></span></div><button className="icon-button" onClick={()=>setYazaOpen(false)}><X size={18}/></button></div><div className="yaza-messages">{yazaMessages.map((m,i)=><div key={i} className={m.role==='user'?'yaza-message user-message':'yaza-message'}>{m.text}</div>)}{yazaBusy&&<div className="yaza-thinking"><span className="spin-inline"/> Yaza is thinking and checking available actions…</div>}</div><form className="yaza-compose" onSubmit={e=>{e.preventDefault();void sendYaza();}}><input value={yazaInput} onChange={e=>setYazaInput(e.target.value)} placeholder="Ask Yaza to navigate, edit marks, add questions…"/><button className="primary-button" type="submit" disabled={!yazaInput.trim()||yazaBusy}>{yazaBusy?<span className="spin-inline"/>:<ChevronRight size={17}/>}</button></form></div>}
     {modal && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(null);}}><form className="modal-card" onSubmit={e=>{e.preventDefault();modal==='workbook'?addWorkbook():addCourse();}}><div className="modal-head"><div><span className="eyebrow">{modal==='workbook'?'WORKBOOK SETUP':'COURSE SETUP'}</span><h2>{modal==='workbook'?'Create a workbook':'Add a course'}</h2></div><button type="button" className="icon-button" onClick={()=>setModal(null)}><X size={18}/></button></div><p className="modal-description">{modal==='workbook'?'A workbook keeps related courses and student assessments together.':'Add a subject or class to the currently selected workbook.'}</p>{modal==='workbook'?<><Field label="Workbook name"><input autoFocus required value={workbookName} onChange={e=>setWorkbookName(e.target.value)} placeholder="e.g. 2026 MSCE Examinations"/></Field><Field label="Institution (optional)"><input value={institution} onChange={e=>setInstitution(e.target.value)} placeholder="School or institution"/></Field><Field label="Share with institution"><select value={activeInstitutionId} onChange={e=>setActiveInstitutionId(e.target.value)}><option value="">Personal workspace</option>{institutions.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Field></>:<><Field label="Course code (optional)"><input value={courseCode} onChange={e=>setCourseCode(e.target.value)} placeholder="e.g. BIO 101"/></Field><Field label="Course name"><input autoFocus required value={courseName} onChange={e=>setCourseName(e.target.value)} placeholder="e.g. Biology"/></Field></>}<div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setModal(null)}>Cancel</button><button type="submit" className="primary-button"><Plus size={15}/>{modal==='workbook'?'Create workbook':'Add course'}</button></div></form></div>}
-    {annotationOpen && paper && <div className="paper-preview-backdrop annotation-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)finishAnnotation();}}><section className="paper-preview-modal annotation-modal" role="dialog" aria-modal="true" aria-label="Annotate student paper"><header className="paper-preview-header"><div><span className="eyebrow">PAPER ANNOTATION</span><strong>{paper.name}</strong></div><button className="icon-button" onClick={finishAnnotation} aria-label="Close paper annotation"><X size={19}/></button></header><div className="paper-preview-content annotation-content"><ManualPaperCanvas file={paper} annotations={paperAnnotations} onChange={setPaperAnnotations}/></div><footer className="paper-preview-footer"><span>Annotations and scores are saved with this assessment.</span><button className="primary-button" onClick={finishAnnotation}>Done</button></footer></section></div>}
+    
+    {paperUploadTarget && <div className="modal-backdrop paper-upload-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget){setPaperUploadTarget(null);setPaperUploadDragging(false);}}}><section className="modal-card paper-upload-modal" role="dialog" aria-modal="true" aria-labelledby="paper-upload-title">
+      <div className="modal-head"><div><span className="eyebrow">{paperUploadTarget==='batch'?'BATCH PAPER UPLOAD':paperUploadTarget==='batch-scheme'?'BATCH MARKING SCHEME':'ASSESSMENT UPLOAD'}</span><h2 id="paper-upload-title">{paperUploadTarget==='batch'?'Add student papers':paperUploadTarget==='grade-scheme'||paperUploadTarget==='batch-scheme'?'Add marking scheme':'Add student paper'}</h2></div><button type="button" className="icon-button" onClick={()=>{setPaperUploadTarget(null);setPaperUploadDragging(false);}} aria-label="Close upload window"><X size={18}/></button></div>
+      <p className="modal-description">{paperUploadTarget==='batch'?'Choose multiple student scripts. Each selected PDF or image set will be added as a separate paper.':paperUploadTarget==='grade-scheme'||paperUploadTarget==='batch-scheme'?'Choose the marking scheme document to use for this assessment.':'Choose the student’s answer script. A multi-page PDF stays together as one paper.'}</p>
+      <div className={'paper-upload-options'+(paperUploadTarget.endsWith('scheme')?' scheme-upload-options':'')}>
+        <div className="paper-mobile-connect"><div className="paper-mobile-icon"><Camera size={22}/></div><span className="eyebrow">UPLOAD FROM DEVICE</span><h3>Choose a paper file</h3><p>Mobile QR scanning is not available yet. You can upload scanned PDFs or images directly from this device.</p></div>
+        <label className={'paper-modal-drop'+(paperUploadDragging?' is-dragging':'')} onDragOver={e=>{e.preventDefault();setPaperUploadDragging(true);}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setPaperUploadDragging(false);}} onDrop={e=>{e.preventDefault();setPaperUploadDragging(false);const files=e.dataTransfer.files;if(paperUploadTarget==='grade'){if(files?.[0])onPaper(files[0]);}else if(paperUploadTarget==='batch'){if(files?.length)void addBatch(files);}else if(paperUploadTarget==='grade-scheme'){if(files?.[0])setScheme(files[0]);}else if(files?.[0])setBatchScheme(files[0]);setPaperUploadTarget(null);}}>
+          <input type="file" multiple={paperUploadTarget==='batch'} accept={paperUploadTarget.endsWith('scheme')?'.pdf,image/*,.txt':'.pdf,image/*'} onChange={e=>{const files=e.target.files;if(paperUploadTarget==='grade'){if(files?.[0])onPaper(files[0]);}else if(paperUploadTarget==='batch'){if(files?.length)void addBatch(files);}else if(paperUploadTarget==='grade-scheme'){if(files?.[0])setScheme(files[0]);}else if(files?.[0])setBatchScheme(files[0]);e.target.value='';setPaperUploadTarget(null);}}/>
+          <div className="upload-circle">{paperUploadTarget.endsWith('scheme')?<FileText size={22}/>:<Upload size={22}/>}</div><strong>Drop files here</strong><span>or click to browse your device</span><small>{paperUploadTarget==='batch'?'Select multiple PDF or image files':paperUploadTarget.endsWith('scheme')?'Select one PDF, image or text file':'Select one PDF or image file'} · 25 MB maximum per file</small>
+        </label>
+      </div>
+      <div className="paper-upload-footer"><span><InfoIcon/> Your files are added to the current Grade or Batch workspace.</span><button type="button" className="secondary-button" onClick={()=>setPaperUploadTarget(null)}>Cancel</button></div>
+    </section></div>}
     {batchPreview && <div className="paper-preview-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setBatchPreview(null);}}><section className="paper-preview-modal" role="dialog" aria-modal="true" aria-label={'Document preview: '+batchPreview.name}><header className="paper-preview-header"><div><span className="eyebrow">SAVED DOCUMENT PREVIEW</span><strong>{batchPreview.name}</strong></div><button className="icon-button" onClick={()=>setBatchPreview(null)} aria-label="Close paper preview"><X size={19}/></button></header><div className="paper-preview-content">{batchPreview.mimeType==='application/pdf'||batchPreview.mimeType==='text/plain'?<iframe src={batchPreview.url} title={'Preview of '+batchPreview.name}/>:<img src={batchPreview.url} alt={'Preview of '+batchPreview.name}/>}</div><footer className="paper-preview-footer"><span>Original saved document · Private, read-only preview</span><button className="secondary-button" onClick={()=>setBatchPreview(null)}>Close preview</button></footer></section></div>}
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
 }
 function LayersIcon(props:any){return <Layers {...props}/>}
-function PageHeading({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div><div className="heading-mark"><GraduationCap size={25}/></div></div>}
+function PageHeading({eyebrow,title,description,action}:{eyebrow:string;title:string;description:string;action?:React.ReactNode}){return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div><div className="page-heading-actions">{action}<div className="heading-mark"><GraduationCap size={25}/></div></div></div>}
 function PanelTitle({number,title,subtitle}:{number:string;title:string;subtitle:string}){return <div className="panel-title"><span>{number}</span><div><h3>{title}</h3><p>{subtitle}</p></div></div>}
 function Field({label,children,wide=false}:{label:string;children:React.ReactNode;wide?:boolean}){return <label className={wide?'field wide':'field'}><span>{label}</span>{children}</label>}
-function UploadCard({label,hint,file,onFile}:{label:string;hint:string;file:File|null;onFile:(file:File|null)=>void}){return <div className="upload-card"><div className="upload-card-top"><strong>{label}</strong>{file&&<button className="icon-button" onClick={()=>onFile(null)}><X size={14}/></button>}</div><label className="upload-select"><input type="file" accept=".pdf,image/*,.txt" onChange={e=>onFile(e.target.files?.[0]||null)}/><div className="upload-circle"><Upload size={19}/></div><b>{file?file.name:'Choose a file'}</b><span>{file?'Click to replace':hint}</span></label></div>}
+function UploadCard({label,hint,file,onFile,onChoose}:{label:string;hint:string;file:File|null;onFile:(file:File|null)=>void;onChoose?:()=>void}){return <div className="upload-card"><div className="upload-card-top"><strong>{label}</strong>{file&&<button type="button" className="icon-button" onClick={()=>onFile(null)}><X size={14}/></button>}</div>{onChoose ? <button type="button" className="upload-select upload-select-button" onClick={onChoose}><div className="upload-circle"><Upload size={19}/></div><b>{file?file.name:'Choose a file'}</b><span>{file?'Click to replace':hint}</span></button> : <label className="upload-select"><input type="file" accept=".pdf,image/*,.txt" onChange={e=>onFile(e.target.files?.[0]||null)}/><div className="upload-circle"><Upload size={19}/></div><b>{file?file.name:'Choose a file'}</b><span>{file?'Click to replace':hint}</span></label>}</div>}
 function InfoIcon(){return <CircleHelp size={16}/>}
 function Metric({icon:Icon,label,value}:{icon:any;label:string;value:string|number}){return <div className="metric-card"><div className="metric-icon"><Icon size={17}/></div><span>{label}</span><strong>{value}</strong></div>}
 function Dashboard({workbooks,results,activeWorkbook,activeCourse,onStart,onNewWorkbook,onNewCourse,onNavigate,onSelectWorkbook}:{workbooks:Workbook[];results:Result[];activeWorkbook:Workbook|null;activeCourse:Course|null;onStart:()=>void;onNewWorkbook:()=>void;onNewCourse:()=>void;onNavigate:(s:Screen)=>void;onSelectWorkbook:(id:string)=>void}) {
