@@ -281,7 +281,7 @@
 /* Keep the Grade clear action at the far end of its context row and pair Batch clear with the graduation-cap mark. */
 .grade-context-actions .clear-page-button{order:2}
 .grade-context-actions>button:not(.clear-page-button){order:1}
-.heading-mark{display:flex;align-items:center;gap:10px}
+.heading-mark{display:grid;place-items:center}
 .batch-title-clear{min-height:32px}
 
 /* Final placement: Batch Clear sits beside (not inside) the cap tile; Grade Clear anchors the context row's far right. */
