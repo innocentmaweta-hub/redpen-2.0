@@ -418,6 +418,8 @@ function App({ user }: { user: User }) {
     }
     const assessmentId = uid();
     const uploadedPaths: string[] = [];
+    let manualUsageRequestId: string | null = null;
+    let manualUsageReserved = false;
     const uploadAssessmentFile = async (file: File | null, kind: 'scheme' | 'paper') => {
       if (!file) return null;
       const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'file';
@@ -432,6 +434,12 @@ function App({ user }: { user: User }) {
     };
     let saveStage = 'Preparing assessment files';
     try {
+      if (!aiGradingMeta) {
+        manualUsageRequestId = uid();
+        const { data: usageData, error: usageError } = await supabase.functions.invoke('paychangu-payments', { body: { action: 'manual_usage', stage: 'reserve', request_id: manualUsageRequestId } });
+        if (usageError || usageData?.error) throw new Error(usageData?.error || usageError?.message || 'Your grading allowance could not be confirmed.');
+        manualUsageReserved = true;
+      }
       saveStage = 'Uploading student paper / marking scheme';
       const schemePath = await uploadAssessmentFile(noScheme ? null : scheme, 'scheme');
       const paperPath = await uploadAssessmentFile(paper, 'paper');
@@ -463,6 +471,13 @@ function App({ user }: { user: User }) {
         await supabase.from('students').delete().eq('id', studentRow.id);
         throw new Error(resultError.message || JSON.stringify(resultError));
       }
+      if (manualUsageReserved && manualUsageRequestId) {
+        const { data: commitData, error: commitError } = await supabase.functions.invoke('paychangu-payments', { body: { action: 'manual_usage', stage: 'commit', request_id: manualUsageRequestId } });
+        if (commitError || commitData?.error) {
+          console.error('Manual grading usage commit failed:', commitError || commitData?.error);
+          setToast('Your paper was saved, but billing confirmation is pending. Refresh Billing & Payments before grading another paper.');
+        } else manualUsageReserved = false;
+      }
       const result: Result = {
         id: assessmentId, assessmentId, courseId: activeCourse.id, workbookId: activeWorkbook?.id,
         institutionName: activeWorkbook?.institution || '', schemePath: schemePath || undefined, paperPath: paperPath || undefined,
@@ -484,6 +499,10 @@ function App({ user }: { user: User }) {
       setToast('Grading result saved securely to your RedPen cloud workspace.');
       navigate('results');
     } catch (cause) {
+      if (manualUsageReserved && manualUsageRequestId) {
+        await supabase.functions.invoke('paychangu-payments', { body: { action: 'manual_usage', stage: 'release', request_id: manualUsageRequestId } });
+        manualUsageReserved = false;
+      }
       if (uploadedPaths.length) await supabase.storage.from('redpen-assessment-files').remove(uploadedPaths);
       const detail = cause instanceof Error ? cause.message : (cause && typeof cause === 'object' && 'message' in cause ? String((cause as any).message) : JSON.stringify(cause));
       console.error('RedPen assessment save failed:', { stage: saveStage, cause });
