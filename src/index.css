@@ -56,3 +56,18 @@
 .grade-feedback-panel .textarea{width:100%;min-height:112px;background:#10161f;border:1px solid #303a49;border-radius:8px;padding:12px 13px;font-size:11px;line-height:1.6}
 .grade-feedback-panel .textarea:focus{border-color:#2563eb}
 .grade-feedback-heading{display:flex;align-items:center;justify-content:space-between}
+
+/* Grade page: align Overall Feedback beneath Assessment Materials with the Quick Results bottom edge. */
+.grade-grid{grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+.grade-main,.grade-aside{display:contents}
+.grade-main>.panel:first-child{grid-column:1;grid-row:1}
+.grade-main>.quick-results-panel{grid-column:1;grid-row:2}
+.grade-aside>.grade-materials-panel{grid-column:2;grid-row:1}
+.grade-aside>.grade-feedback-panel{grid-column:2;grid-row:2;align-self:stretch;min-height:100%}
+.grade-feedback-panel{grid-template-rows:auto minmax(112px,1fr)}
+@media(max-width:900px){
+ .grade-grid{grid-template-rows:auto}
+ .grade-main,.grade-aside{display:grid}
+ .grade-main>.panel:first-child,.grade-main>.quick-results-panel,.grade-aside>.grade-materials-panel,.grade-aside>.grade-feedback-panel{grid-column:auto;grid-row:auto}
+ .grade-feedback-panel{grid-template-rows:auto auto}
+}
