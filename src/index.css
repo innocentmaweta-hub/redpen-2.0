@@ -33,3 +33,9 @@
 @media (max-width: 760px) {
   .result-row-actions { flex-wrap: wrap; justify-content: flex-start; }
 }
+
+.grade-student-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 14px}
+.grade-student-grid .field{min-width:0;margin-bottom:2px}
+.grade-student-grid .field input{min-width:0}
+@media(max-width:900px){.grade-student-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.grade-student-grid{grid-template-columns:1fr}}
