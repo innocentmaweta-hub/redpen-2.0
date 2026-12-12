@@ -277,3 +277,9 @@
 .grade-context-actions .clear-page-button:hover,.batch-heading-actions .clear-page-button:hover{border-color:#56749b;background:#202f42;color:#dceaff}
 .batch-heading-actions .batch-total-pill{margin:0}
 @media(max-width:560px){.grade-context-actions{gap:6px}.grade-context-actions .clear-page-button,.grade-context-actions>button:last-child{padding:0 8px;font-size:9px}.batch-heading-actions{gap:6px}}
+
+/* Keep the Grade clear action at the far end of its context row and pair Batch clear with the graduation-cap mark. */
+.grade-context-actions .clear-page-button{order:2}
+.grade-context-actions>button:not(.clear-page-button){order:1}
+.heading-mark{display:flex;align-items:center;gap:10px}
+.batch-title-clear{min-height:32px}
