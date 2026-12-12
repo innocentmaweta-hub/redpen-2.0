@@ -283,3 +283,9 @@
 .grade-context-actions>button:not(.clear-page-button){order:1}
 .heading-mark{display:flex;align-items:center;gap:10px}
 .batch-title-clear{min-height:32px}
+
+/* Final placement: Batch Clear sits beside (not inside) the cap tile; Grade Clear anchors the context row's far right. */
+.page-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none}
+.grade-context-actions{margin-left:auto}
+.grade-context-actions button{margin-left:0}
+@media(max-width:560px){.grade-context-actions{margin-left:auto}.page-heading-actions{gap:7px}}
