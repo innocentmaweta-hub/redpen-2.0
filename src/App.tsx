@@ -90,7 +90,7 @@ function App({ user }: { user: User }) {
     try { return { defaultMode:'manual', feedback:true, compactTables:false, language:'English', autosave:true, ...JSON.parse(localStorage.getItem('redpen-app-preferences-v1') || '{}') }; }
     catch { return { defaultMode:'manual', feedback:true, compactTables:false, language:'English', autosave:true }; }
   });
-  const updatePreference = (key:string,value:any) => setAppPreferences((current:any)=>({...current,[key]:value}));
+  const updatePreference = (key:string,value:any) => { setAppPreferences((current:any)=>({...current,[key]:value})); if(key==='defaultMode') setMode(value==='ai'?'ai':'manual'); };
   useEffect(()=>{localStorage.setItem('redpen-app-preferences-v1',JSON.stringify(appPreferences));},[appPreferences]);
 
 
@@ -98,6 +98,7 @@ function App({ user }: { user: User }) {
     if (skipNextCloudSave.current) { skipNextCloudSave.current = false; return; }
     const snapshot = { workbooks, results, sync_token: uid() };
     localStorage.setItem(STORE, JSON.stringify(snapshot));
+    if (!appPreferences.autosave) return;
     const timer = window.setTimeout(async () => {
       const { error } = await supabase.from('workspace_snapshots').upsert(
         { user_id: user.id, data: snapshot, updated_at: new Date().toISOString() },
@@ -106,7 +107,7 @@ function App({ user }: { user: User }) {
       if (error) console.error('RedPen cloud save failed:', error.message);
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [workbooks, results, user.id]);
+  }, [workbooks, results, user.id, appPreferences.autosave]);
   useEffect(() => () => { if (paperUrl) URL.revokeObjectURL(paperUrl); }, [paperUrl]);
   useEffect(() => {
     const receiveCloudWorkspace = (event: Event) => {
