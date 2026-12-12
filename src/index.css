@@ -269,3 +269,11 @@
 .account-identity strong{font-size:12px;color:#f1f5f9}
 .account-identity p{font-size:10px;color:#8d99aa;margin:4px 0 0}
 @media(max-width:760px){.settings-layout{grid-template-columns:1fr}.settings-nav{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.settings-nav-label{grid-column:1/-1}.settings-nav-item{font-size:11px;padding:10px 8px}.settings-control{align-items:flex-start;flex-direction:column;gap:12px}.settings-control select{width:100%}.settings-save-row{align-items:flex-start;flex-direction:column}}
+
+
+/* Clear-page actions beside Grade and Batch headings */
+.grade-context-actions,.batch-heading-actions{display:flex;align-items:center;gap:8px;flex:none}
+.grade-context-actions .clear-page-button,.batch-heading-actions .clear-page-button{display:inline-flex;align-items:center;justify-content:center;min-height:31px;padding:0 11px;border:1px solid #3a4657;border-radius:7px;background:#182230;color:#aebbd0;font:700 9px 'DM Sans',sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.grade-context-actions .clear-page-button:hover,.batch-heading-actions .clear-page-button:hover{border-color:#56749b;background:#202f42;color:#dceaff}
+.batch-heading-actions .batch-total-pill{margin:0}
+@media(max-width:560px){.grade-context-actions{gap:6px}.grade-context-actions .clear-page-button,.grade-context-actions>button:last-child{padding:0 8px;font-size:9px}.batch-heading-actions{gap:6px}}
