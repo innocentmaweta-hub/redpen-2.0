@@ -904,19 +904,41 @@ function App({ user }: { user: User }) {
         {screen==='history' && <section className="screen-stack"><PageHeading eyebrow="YOUR WORK" title="Grading history" description="Find previous assessments and continue reviewing their records."/><ResultsTable rows={filteredResults} onDelete={deleteResult} onPreview={openSavedDocumentPreview} previewBusyId={batchPreviewBusyId} onReview={openResultForReview} reviewBusyId={batchReviewBusyId} history/></section>}
         {screen==='batch' && <section className="screen-stack batch-screen">
           <PageHeading eyebrow="MULTIPLE PAPERS" title="Batch grading" description="Mark a full set of student papers together, then review each paper in the same detailed workspace."/>
-          <div className="batch-overview-grid">
-            <div className="batch-overview-card"><span>PAPERS IN BATCH</span><strong>{batchFiles.length}</strong><small>Uploaded and ready to process</small></div>
-            <div className="batch-overview-card"><span>PROCESSED</span><strong>{batchProcessedCount}</strong><small>{batchFiles.length ? Math.round(batchProcessedCount / batchFiles.length * 100) : 0}% of uploaded papers</small></div>
-            <div className="batch-overview-card"><span>COMPLETED</span><strong>{batchCompletedCount}</strong><small>Ready in Results</small></div>
-            <div className="batch-overview-card"><span>NEEDS REVIEW</span><strong>{batchReviewCount + batchFailedCount}</strong><small>{batchReviewCount} flagged · {batchFailedCount} failed</small></div>
+          <div className="batch-analytics-panel">
+            <div className="batch-analytics-heading"><div><span className="eyebrow">BATCH OVERVIEW</span><h2>Marking progress</h2><p>A live breakdown of papers in this batch.</p></div><span className="batch-total-pill">{batchFiles.length} {batchFiles.length===1?'paper':'papers'}</span></div>
+            <div className="batch-analytics-content">
+              <div className="batch-donut-wrap">
+                <div className="batch-donut" style={{background:batchFiles.length ? 'conic-gradient(#2563eb 0% '+(batchCompletedCount/batchFiles.length*100)+'%, #e6a23c '+(batchCompletedCount/batchFiles.length*100)+'% '+((batchCompletedCount+batchReviewCount)/batchFiles.length*100)+'%, #df6972 '+((batchCompletedCount+batchReviewCount)/batchFiles.length*100)+'% '+(batchProcessedCount/batchFiles.length*100)+'%, #344255 '+(batchProcessedCount/batchFiles.length*100)+'% 100%)' : 'conic-gradient(#344255 0% 100%)'}}><div><strong>{batchFiles.length ? Math.round(batchProcessedCount/batchFiles.length*100) : 0}%</strong><small>processed</small></div></div>
+                <div className="batch-donut-legend"><span><i className="done-dot"/>Completed <b>{batchCompletedCount}</b></span><span><i className="review-dot"/>Flagged <b>{batchReviewCount}</b></span><span><i className="failed-dot"/>Failed <b>{batchFailedCount}</b></span><span><i className="pending-dot"/>Remaining <b>{Math.max(0,batchFiles.length-batchProcessedCount)}</b></span></div>
+              </div>
+              <div className="batch-analytics-stats">
+                <div className="batch-analytics-stat"><span>PAPERS IN BATCH</span><strong>{batchFiles.length}</strong><small>Uploaded student scripts</small></div>
+                <div className="batch-analytics-stat"><span>PROCESSED</span><strong>{batchProcessedCount}<small> / {batchFiles.length}</small></strong><div className="batch-mini-track"><i style={{width:(batchFiles.length?batchProcessedCount/batchFiles.length*100:0)+'%'}}/></div></div>
+                <div className="batch-analytics-stat"><span>COMPLETED</span><strong>{batchCompletedCount}</strong><small>Saved and ready in Results</small></div>
+                <div className="batch-analytics-stat"><span>NEEDS REVIEW</span><strong>{batchReviewCount+batchFailedCount}</strong><small>{batchReviewCount} flagged · {batchFailedCount} failed</small></div>
+              </div>
+            </div>
+            <div className="batch-status-bars">
+              <div className="batch-status-bars-heading"><strong>Paper status breakdown</strong><span>{batchFiles.length ? 'Share of uploaded papers' : 'Waiting for papers to be added'}</span></div>
+              {[
+                {label:'Completed',count:batchCompletedCount,color:'blue'},
+                {label:'Flagged for review',count:batchReviewCount,color:'amber'},
+                {label:'Failed',count:batchFailedCount,color:'red'},
+                {label:'Not yet processed',count:Math.max(0,batchFiles.length-batchProcessedCount),color:'muted'}
+              ].map(item=><div className="batch-status-bar-row" key={item.label}><span>{item.label}</span><div className="batch-status-bar-track"><i className={'bar-'+item.color} style={{width:(batchFiles.length?item.count/batchFiles.length*100:0)+'%'}}/></div><b>{item.count}</b></div>)}
+            </div>
           </div>
           <div className="panel batch-panel batch-setup-panel">
-            <div className="batch-section-heading"><div><span className="eyebrow">STEP 01 · ASSESSMENT SETUP</span><h2>Set up your batch</h2><p>Choose the marking scheme and add student papers. Each PDF can contain multiple pages.</p></div><span className="batch-step-icon"><Layers size={19}/></span></div>
-            <div className="batch-scheme batch-scheme-modern">
-              <label className="no-scheme-choice"><input type="checkbox" checked={batchNoScheme} onChange={e=>{setBatchNoScheme(e.target.checked);if(e.target.checked)setBatchScheme(null);}}/><span><strong>No marking scheme</strong><small>AI will suggest provisional criteria. Every paper will be flagged for teacher review.</small></span></label>
-              {!batchNoScheme && <Field label="Marking scheme for this batch"><input type="file" accept=".pdf,image/*,.txt" onChange={e=>setBatchScheme(e.target.files?.[0] || null)}/></Field>}
-              {!batchNoScheme && <div className="batch-scheme-note"><FileText size={15}/><span>{batchScheme ? batchScheme.name : 'One marking scheme will be applied to every paper in this upload batch.'}</span></div>}
+            <div className="batch-setup-heading">
+              <div className="batch-setup-title"><span className="eyebrow">STEP 01 · ASSESSMENT SETUP</span><h2>Set up your batch</h2><p>Choose the marking scheme and add student papers. Each PDF can contain multiple pages.</p></div>
+              <div className="batch-scheme-choice" role="group" aria-label="Marking scheme option">
+                <button type="button" className={!batchNoScheme?'active':''} onClick={()=>{setBatchNoScheme(false);}}><FileText size={14}/> With scheme</button>
+                <button type="button" className={batchNoScheme?'active':''} onClick={()=>{setBatchNoScheme(true);setBatchScheme(null);}}><Sparkles size={14}/> No scheme</button>
+              </div>
+              <span className="batch-step-icon"><Layers size={19}/></span>
             </div>
+            {!batchNoScheme && <div className="batch-scheme-upload"><Field label="Marking scheme for this batch"><input type="file" accept=".pdf,image/*,.txt" onChange={e=>setBatchScheme(e.target.files?.[0] || null)}/></Field><div className="batch-scheme-note"><FileText size={15}/><span>{batchScheme ? batchScheme.name : 'One marking scheme will be applied to every paper in this upload batch.'}</span></div></div>}
+            {batchNoScheme && <div className="batch-no-scheme-note"><InfoIcon/> AI will suggest provisional criteria. Every paper will be flagged for teacher review.</div>}
             <label className="batch-drop batch-drop-modern">
               <input type="file" multiple accept=".pdf,image/*" onChange={e=>addBatch(e.target.files)}/>
               <div className="upload-circle"><Upload size={22}/></div><strong>Add student answer papers</strong>
