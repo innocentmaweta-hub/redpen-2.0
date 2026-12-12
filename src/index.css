@@ -133,3 +133,10 @@
 .batch-empty-guidance>p{max-width:470px;margin:7px auto 0;color:#8996a7;font-size:9px;line-height:1.6}
 @media(max-width:900px){.batch-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-file-modern{grid-template-columns:26px 32px minmax(100px,1fr) auto}.batch-file-actions{grid-column:3/-1;justify-content:flex-start;margin-top:2px}.batch-result-row{grid-template-columns:34px minmax(100px,1fr) 75px 50px}.batch-result-row .batch-review-button{grid-column:2/-1;justify-self:start}}
 @media(max-width:600px){.batch-setup-panel,.batch-queue-panel,.batch-results-panel{padding:15px}.batch-scheme-modern{grid-template-columns:1fr;gap:12px}.batch-scheme-note{grid-column:1;margin-top:-5px}.batch-drop-modern{min-height:165px;padding:15px}.batch-overview-grid{gap:8px}.batch-overview-card{padding:12px}.batch-overview-card>strong{font-size:21px}.batch-process-footer{align-items:stretch;flex-direction:column}.batch-process-footer .batch-process{width:100%;justify-content:center}.batch-results-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-file-modern{grid-template-columns:23px 30px minmax(0,1fr);gap:8px}.batch-file-modern .batch-status{grid-column:2;justify-self:start}.batch-file-actions{grid-column:2/-1;flex-wrap:wrap}.batch-file-actions .batch-review-button{white-space:normal}.batch-result-row{grid-template-columns:32px minmax(0,1fr) 68px 42px;gap:8px}.batch-result-row .batch-review-button{grid-column:2/-1}.batch-result-grade{font-size:8px}.batch-section-heading{gap:9px}.batch-section-heading h2{font-size:15px}}
+
+.batch-scan-action{display:flex;align-items:center;gap:8px;margin-top:13px;padding:11px 13px;border:1px solid #303d4d;border-radius:8px;background:#151e2a;color:#91a0b2;font-size:9px}
+.batch-scan-action>svg{color:#8eb8ff}
+.batch-scan-action .text-action{font-size:9px;color:#9fc2f5}
+.batch-scan-action .text-action:hover{color:#d2e4ff}
+.batch-setup-panel .phone-scanner{margin-top:14px}
+@media(max-width:520px){.batch-scan-action{flex-wrap:wrap}.batch-scan-action .text-action{margin-left:23px}}
