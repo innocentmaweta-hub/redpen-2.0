@@ -227,3 +227,11 @@
 .paper-upload-footer>span{display:flex;align-items:center;gap:7px;font-size:8px;color:#8996a7}
 .paper-upload-footer>span svg{flex:none;color:#9fc2f5}
 @media(max-width:620px){.paper-upload-options{grid-template-columns:1fr}.paper-mobile-connect,.paper-modal-drop{min-height:205px;padding:17px}.paper-upload-footer{align-items:flex-start;flex-direction:column}.paper-upload-footer .secondary-button{align-self:flex-end}}
+
+
+/* Grade uses the same compact scheme toggle as Batch Grade. */
+.grade-scheme-choice{width:max-content;max-width:100%;margin:14px 0 13px}
+.grade-scheme-choice button{flex:0 0 auto}
+.scheme-upload-options{grid-template-columns:1fr}
+.scheme-upload-options .paper-modal-drop{min-height:220px}
+@media(max-width:600px){.grade-scheme-choice{width:100%}.grade-scheme-choice button{flex:1}.scheme-upload-options .paper-modal-drop{min-height:190px}}
