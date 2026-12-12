@@ -9,7 +9,7 @@ A clean React + TypeScript examination marking workspace. The legacy application
 - Region: `eu-west-1` (Ireland) 
 - API URL: `https://kckljigwklpezqvaorao.supabase.co`
 - Hosting: Vercel, connected to the GitHub `main` branch.
-
+ 
 ## Supabase features
 
 - **Auth:** email/password sign-up, sign-in and password recovery.
