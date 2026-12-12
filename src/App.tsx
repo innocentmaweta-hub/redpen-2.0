@@ -530,7 +530,7 @@ function App({ user }: { user: User }) {
       setYazaMessages(current => [...current, { role: 'assistant', text: cause instanceof Error ? cause.message : 'Yaza could not respond. Please try again.' }]);
     } finally { setYazaBusy(false); }
   };
-  const addBatch = async (files: FileList | null) => {
+  const addBatch = async (files: FileList | File[] | null) => {
     if (!files?.length) return;
     if (!batchScheme && !batchNoScheme) { setToast('Upload a marking scheme or select No marking scheme before adding papers.'); return; }
     const selected = Array.from(files);
@@ -920,9 +920,9 @@ function App({ user }: { user: User }) {
             <label className="batch-drop batch-drop-modern">
               <input type="file" multiple accept=".pdf,image/*" onChange={e=>addBatch(e.target.files)}/>
               <div className="upload-circle"><Upload size={22}/></div><strong>Add student answer papers</strong>
-              <span>Drop multiple PDFs or page images here, or browse your files</span><small>PDFs support multi-page scripts · Images can be uploaded as individual pages · 25 MB per file</small>
+              <span>Drop multiple PDFs or page images here, or browse your files</span><small>PDFs support multi-page scripts · Scan up to 40 pages into one PDF · 25 MB per file</small>
             </label>
-            <div className="batch-upload-footnote"><InfoIcon/> Multi-page PDFs stay together as one student's script. Upload separate image files when pages are individual scans.</div>
+            <div className="batch-scan-action"><Camera size={15}/><span>Have a paper to scan?</span><button type="button" className="text-action" onClick={()=>setScannerOpen(open=>!open)}>{scannerOpen ? "Close multi-page scanner" : "Scan a multi-page paper"}</button></div>{scannerOpen && <PhonePaperScanner onCancel={()=>setScannerOpen(false)} onComplete={file=>{void addBatch([file]);setScannerOpen(false);setToast("Multi-page scan added to the batch as one PDF.");}}/>}<div className="batch-upload-footnote"><InfoIcon/> Capture pages in order and RedPen combines them into one PDF, so all pages are marked as one student's script.</div>
           </div>
           {batchFiles.length > 0 && <div className="panel batch-queue-panel">
             <div className="batch-section-heading"><div><span className="eyebrow">STEP 02 · PAPER QUEUE</span><h2>Uploaded papers <span className="batch-count">{batchFiles.length}</span></h2><p>Preview the original script or open a completed result for detailed marking review.</p></div><button className="text-action danger-text" onClick={clearBatch}>Remove all</button></div>
