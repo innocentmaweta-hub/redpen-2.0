@@ -85,7 +85,7 @@ function App({ user }: { user: User }) {
   const [members, setMembers] = useState<any[]>([]);
   const [institutionBusy, setInstitutionBusy] = useState(false);
   const [institutionName, setInstitutionName] = useState('');
-  const [settingsSection, setSettingsSection] = useState<'general'|'marking'|'ai'|'personalization'|'data'|'account'>('general');
+  const [settingsSection, setSettingsSection] = useState<'general'|'marking'|'ai'|'personalization'|'data'|'account'|'billing'>('general');
   const [billingBusy, setBillingBusy] = useState(false);
   const [billingStatus, setBillingStatus] = useState('Loading billing information…');
   const [billingSubscription, setBillingSubscription] = useState<any>(null);
