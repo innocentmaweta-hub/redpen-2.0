@@ -277,3 +277,19 @@
 .billing-usage-track{height:9px;overflow:hidden;border-radius:99px;background:rgba(148,163,184,.16)}
 .billing-usage-track i{display:block;height:100%;border-radius:inherit;background:#2563eb}
 @media(max-width:680px){.billing-wallet-card{grid-template-columns:1fr}}
+
+
+/* Blue + gold workspace accents — shared across Batch, Results, Institutions and Annotation. */
+.member-avatar{background:#1d3554;color:#a8caff}
+.manual-canvas-toolbar button.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.paper-thumbnail-trigger>span{color:#9fc2ff}
+.annotation-content .manual-canvas-toolbar button.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.annotation-content .canvas-toolbar-label,.annotation-content .canvas-marking-hint{color:#9fc2ff}
+.annotation-content .paper-score-annotation{background:#2563eb;border-color:#dbeafe}
+.annotation-content .paper-score-annotation:hover{background:#1d4ed8}
+.results-inline-filter select:focus{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb20}
+.assessment-materials-heading .no-scheme-choice input{accent-color:#2563eb}
+.annotation-paper-canvas .manual-canvas-toolbar button.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.annotation-paper-canvas .canvas-toolbar-label{color:#9fc2ff}
+.scanner-empty svg,.phone-scanner-tip svg{color:#78aaff}
+.scanner-icon-button.scanner-remove{color:#9fc2ff}
