@@ -68,6 +68,7 @@
 @media(max-width:900px){
  .grade-grid{grid-template-rows:auto}
  .grade-main,.grade-aside{display:grid}
+ .grade-aside{grid-template-columns:1fr}
  .grade-main>.panel:first-child,.grade-main>.quick-results-panel,.grade-aside>.grade-materials-panel,.grade-aside>.grade-feedback-panel{grid-column:auto;grid-row:auto}
  .grade-feedback-panel{grid-template-rows:auto auto}
 }
