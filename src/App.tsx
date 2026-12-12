@@ -918,15 +918,6 @@ function App({ user }: { user: User }) {
                 <div className="batch-analytics-stat"><span>NEEDS REVIEW</span><strong>{batchReviewCount+batchFailedCount}</strong><small>{batchReviewCount} flagged · {batchFailedCount} failed</small></div>
               </div>
             </div>
-            <div className="batch-status-bars">
-              <div className="batch-status-bars-heading"><strong>Paper status breakdown</strong><span>{batchFiles.length ? 'Share of uploaded papers' : 'Waiting for papers to be added'}</span></div>
-              {[
-                {label:'Completed',count:batchCompletedCount,color:'blue'},
-                {label:'Flagged for review',count:batchReviewCount,color:'amber'},
-                {label:'Failed',count:batchFailedCount,color:'red'},
-                {label:'Not yet processed',count:Math.max(0,batchFiles.length-batchProcessedCount),color:'muted'}
-              ].map(item=><div className="batch-status-bar-row" key={item.label}><span>{item.label}</span><div className="batch-status-bar-track"><i className={'bar-'+item.color} style={{width:(batchFiles.length?item.count/batchFiles.length*100:0)+'%'}}/></div><b>{item.count}</b></div>)}
-            </div>
           </div>
           <div className="panel batch-panel batch-setup-panel">
             <div className="batch-setup-heading">
@@ -937,13 +928,19 @@ function App({ user }: { user: User }) {
               </div>
               <span className="batch-step-icon"><Layers size={19}/></span>
             </div>
-            {!batchNoScheme && <div className="batch-scheme-upload"><Field label="Marking scheme for this batch"><input type="file" accept=".pdf,image/*,.txt" onChange={e=>setBatchScheme(e.target.files?.[0] || null)}/></Field><div className="batch-scheme-note"><FileText size={15}/><span>{batchScheme ? batchScheme.name : 'One marking scheme will be applied to every paper in this upload batch.'}</span></div></div>}
             {batchNoScheme && <div className="batch-no-scheme-note"><InfoIcon/> AI will suggest provisional criteria. Every paper will be flagged for teacher review.</div>}
-            <label className="batch-drop batch-drop-modern">
-              <input type="file" multiple accept=".pdf,image/*" onChange={e=>addBatch(e.target.files)}/>
-              <div className="upload-circle"><Upload size={22}/></div><strong>Add student answer papers</strong>
-              <span>Drop multiple PDFs or page images here, or browse your files</span><small>PDFs support multi-page scripts · Scan up to 40 pages into one PDF · 25 MB per file</small>
-            </label>
+            <div className={'batch-upload-grid'+(batchNoScheme?' no-scheme':'')}>
+              {!batchNoScheme && <label className="batch-drop batch-drop-modern batch-scheme-drop">
+                <input type="file" accept=".pdf,image/*,.txt" onChange={e=>setBatchScheme(e.target.files?.[0] || null)}/>
+                <div className="upload-circle"><FileText size={22}/></div><strong>{batchScheme ? batchScheme.name : 'Add marking scheme'}</strong>
+                <span>{batchScheme ? 'Marking scheme selected' : 'Upload the scheme to apply to every paper'}</span><small>PDF, image or text file · 25 MB maximum</small>
+              </label>}
+              <label className="batch-drop batch-drop-modern batch-paper-drop">
+                <input type="file" multiple accept=".pdf,image/*" onChange={e=>addBatch(e.target.files)}/>
+                <div className="upload-circle"><Upload size={22}/></div><strong>Add student answer papers</strong>
+                <span>Drop multiple PDFs or page images here, or browse your files</span><small>PDFs support multi-page scripts · Scan up to 40 pages into one PDF · 25 MB per file</small>
+              </label>
+            </div>
             <div className="batch-scan-action"><Camera size={15}/><span>Have a paper to scan?</span><button type="button" className="text-action" onClick={()=>setScannerOpen(open=>!open)}>{scannerOpen ? "Close multi-page scanner" : "Scan a multi-page paper"}</button></div>{scannerOpen && <PhonePaperScanner onCancel={()=>setScannerOpen(false)} onComplete={file=>{void addBatch([file]);setScannerOpen(false);setToast("Multi-page scan added to the batch as one PDF.");}}/>}<div className="batch-upload-footnote"><InfoIcon/> Capture pages in order and RedPen combines them into one PDF, so all pages are marked as one student's script.</div>
           </div>
           {batchFiles.length > 0 && <div className="panel batch-queue-panel">
